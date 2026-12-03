@@ -5,7 +5,7 @@ window.FNV_CONFIG = {
   LIFF_ID: '2012959699-z4vdmBHf',
 
   // スプレッドシートのGAS（ウェブアプリ）のURL。空のままだとデモデータで動きます。
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzoPQm9Lt2Kr3TNrhpYWF7t69zv8Ol8bqVkNjLlL6oMc9v1PgPY14OsJGYzIlp4q50M/exec',
 
   // 公式LINE
   OA_ID: '@648bhaqu',
