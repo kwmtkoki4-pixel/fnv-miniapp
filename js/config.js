@@ -1,0 +1,17 @@
+// FNV メンバー（LINEミニアプリ）の設定
+// ここを書き換えるだけで、接続先を切り替えられます。
+window.FNV_CONFIG = {
+  // LINE Developers > FNV メンバー > ウェブアプリ設定 の LIFF ID（開発用）
+  LIFF_ID: '2012959699-z4vdmBHf',
+
+  // スプレッドシートのGAS（ウェブアプリ）のURL。空のままだとデモデータで動きます。
+  API_URL: '',
+
+  // 公式LINE
+  OA_ID: '@648bhaqu',
+  CONTACT_URL: 'https://lin.ee/nYV7ONu',
+
+  // 第1弾の祭り（カウントダウン用）
+  FESTIVAL_DATE: '2027-09-25',
+  FESTIVAL_NAME: 'Fukuoka New Vintage'
+};
