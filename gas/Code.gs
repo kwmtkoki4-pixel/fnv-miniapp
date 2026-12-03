@@ -14,7 +14,8 @@ const RANKS = ['ルーキー', 'レギュラー', 'キーマン', 'アンバサ�
 
 const SHEETS = {
   'メンバー': ['userId', '氏名', '会社名・学校名', '役職・学年', '事業内容・自己紹介', 'つながりたい分野', 'HP・SNS', '写真URL', 'ランク', '入会年月', '紹介者', '登録日時', '更新日時', '運営'],
-  'イベント': ['イベントID', '開催日', 'タイトル', '開始時刻', '場所', '告知文', '回答締切', '種類', '公開'],
+  'イベント': ['イベントID', '開催日', 'タイトル', '開始時刻', '場所', '告知文', '回答締切', '種類', '公開', 'レポート', '写真URL'],
+  'お知らせ': ['ID', '日付', '種類', 'タイトル', '本文', '画像URL', '公開'],
   '出欠': ['イベントID', 'userId', '氏名', '回答', '回答日時'],
   'ポイント記録': ['日付', '氏名', '内容', 'ポイント', 'メモ'],
   '設定': ['項目', '値', '説明']
@@ -34,12 +35,11 @@ function setup() {
   if (ev.getLastRow() < 2) {
     ev.appendRow(['e20261222', '2026-12-22', 'FNV 交流会', '', '天神（会場は個別にご連絡します）',
       '奮ってご参加ください。知り合いを誘っての参加も大歓迎です。会員以外の方もゲストとして参加できます。', '2026-12-16', '交流会', true]);
+    ev.getRange('I2').insertCheckboxes().setValue(true);
   }
   ev.getRange('B:B').setNumberFormat('yyyy-mm-dd');
   ev.getRange('G:G').setNumberFormat('yyyy-mm-dd');
   ev.getRange('D:D').setNumberFormat('@');
-  ev.getRange('I2:I200').insertCheckboxes();
-  ev.getRange('I2').setValue(true);
   ss.getSheetByName('メンバー').getRange('J:J').setNumberFormat('@');
   ss.getSheetByName('メンバー').getRange('N2:N1000').insertCheckboxes();
   const rank = ss.getSheetByName('メンバー');
@@ -49,6 +49,8 @@ function setup() {
   if (st.getLastRow() < 2) {
     st.appendRow(['チャネルID', '2012959699,2012959701,2012959702', 'LIFF IDの「-」より前の数字。開発用・審査用・本番用をカンマ区切りで']);
   }
+  const nw = ss.getSheetByName('お知らせ');
+  nw.getRange('B:B').setNumberFormat('yyyy-mm-dd');
   const s1 = ss.getSheetByName('シート1');
   if (s1 && ss.getSheets().length > 1 && s1.getLastRow() === 0) ss.deleteSheet(s1);
 }
@@ -58,17 +60,38 @@ function doGet() {
   return json({ ok: true, app: 'FNV メンバー' });
 }
 
+// 新しい版で増えたシートや列を、setup をやり直さなくても自動で足す
+const SCHEMA_VER = 'v2';
+function ensureSchema() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('schema') === SCHEMA_VER) return;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(SHEETS).forEach((name) => {
+    let sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    const head = SHEETS[name];
+    const cur = sh.getRange(1, 1, 1, head.length).getValues()[0];
+    if (head.some((h, i) => cur[i] !== h)) {
+      sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#13122a').setFontColor('#f5f4fa');
+      sh.setFrozenRows(1);
+    }
+  });
+  cache.put('schema', SCHEMA_VER, 21600);
+}
+
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
     const userId = verifyIdToken(req.idToken);
+    ensureSchema();
     const lock = LockService.getScriptLock();
     if (req.action !== 'bootstrap') lock.waitLock(10000);
     try {
-      if (req.action === 'bootstrap') return json(payload(userId));
-      if (req.action === 'saveProfile') { saveProfile(userId, req.profile || {}, req.pictureUrl, req.photoData); return json(payload(userId)); }
+      if (req.action === 'bootstrap') return json(payload(userId, req.ref));
+      if (req.action === 'saveProfile') { saveProfile(userId, req.profile || {}, req.pictureUrl, req.photoData, req.ref); return json(payload(userId)); }
       if (req.action === 'answer') { saveAnswer(userId, String(req.eventId), String(req.answer)); return json(payload(userId)); }
       if (req.action === 'adminSaveEvent') { requireAdmin(userId); saveEvent(req.event || {}); return json(payload(userId)); }
+      if (req.action === 'adminSaveNews') { requireAdmin(userId); saveNews(req.news || {}); return json(payload(userId)); }
       throw new Error('不明な操作です');
     } finally {
       if (req.action !== 'bootstrap') lock.releaseLock();
@@ -145,10 +168,14 @@ function writeRow(t, rowNum, obj) {
 }
 
 // ---------- 画面に返すデータ ----------
-function payload(userId) {
+function payload(userId, ref) {
   const mt = table('メンバー');
   const meRow = mt.rows.find((r) => r.userId === userId);
-  if (!meRow) return { me: null, members: [], events: [] };
+  if (!meRow) {
+    // 未登録: 招待リンクから来た人には、紹介者の名前だけ返す
+    const by = ref ? mt.rows.find((r) => r.userId && inviteCode(r.userId) === String(ref)) : null;
+    return { me: null, members: [], events: [], inviter: by ? by['氏名'] : '' };
+  }
 
   const members = mt.rows.filter((r) => r.userId && r['氏名']);
   const inviteCount = {};
@@ -163,8 +190,8 @@ function payload(userId) {
 
   const today = ymd(new Date());
   const att = table('出欠').rows;
-  const events = table('イベント').rows
-    .filter((r) => r['イベントID'] && (r['公開'] === true || String(r['公開']).toUpperCase() === 'TRUE') && ymd(r['開催日']) >= today)
+  const evRows = table('イベント').rows.filter((r) => r['イベントID'] && isTrue(r['公開']));
+  const events = evRows.filter((r) => ymd(r['開催日']) >= today)
     .sort((a, b) => ymd(a['開催日']).localeCompare(ymd(b['開催日'])))
     .map((r) => {
       const id = String(r['イベントID']);
@@ -177,11 +204,42 @@ function payload(userId) {
       };
     });
 
+  // 過去のイベント（アーカイブ）
+  const archive = evRows.filter((r) => ymd(r['開催日']) < today)
+    .sort((a, b) => ymd(b['開催日']).localeCompare(ymd(a['開催日'])))
+    .map((r) => {
+      const id = String(r['イベントID']);
+      return {
+        eventId: id, date: ymd(r['開催日']), title: r['タイトル'], type: r['種類'], venue: r['場所'],
+        report: String(r['レポート'] || ''), photos: splitUrls(r['写真URL']),
+        yesCount: att.filter((a) => String(a['イベントID']) === id && a['回答'] === '参加').length
+      };
+    });
+  const news = table('お知らせ').rows
+    .filter((r) => r['ID'] && isTrue(r['公開']))
+    .map(toNews)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
   const me = toMember(meRow);
   me.isAdmin = isTrue(meRow['運営']);
-  const out = { me, members: members.map(toMember), events };
-  if (me.isAdmin) out.admin = adminData(members, att);
+  me.inviteCode = inviteCode(userId);
+  const out = { me, members: members.map(toMember), events, archive, news };
+  if (me.isAdmin) {
+    out.admin = adminData(members, att);
+    out.admin.news = table('お知らせ').rows.filter((r) => r['ID']).map(toNews).sort((a, b) => b.date.localeCompare(a.date));
+  }
   return out;
+}
+
+function toNews(r) {
+  return { id: String(r['ID']), date: ymd(r['日付']), type: String(r['種類'] || '祭りの進捗'), title: r['タイトル'], body: String(r['本文'] || ''), image: String(r['画像URL'] || ''), published: isTrue(r['公開']) };
+}
+function splitUrls(v) { return String(v || '').split(/\s+/).filter((u) => /^https:\/\//.test(u)); }
+
+// 招待コード: userId から作る短い記号（userId そのものは外に出さない）
+function inviteCode(userId) {
+  const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'fnv:' + userId);
+  return d.slice(0, 6).map((b) => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
 }
 
 function isTrue(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
@@ -193,10 +251,9 @@ function requireAdmin(userId) {
 
 // 運営タブ用: 直近30日以降のイベントと、回答ごとの名前一覧
 function adminData(members, att) {
-  const from = ymd(new Date(Date.now() - 30 * 86400000));
   const names = members.map((m) => ({ userId: m.userId, name: m['氏名'] }));
   const events = table('イベント').rows
-    .filter((r) => r['イベントID'] && ymd(r['開催日']) >= from)
+    .filter((r) => r['イベントID'])
     .sort((a, b) => ymd(a['開催日']).localeCompare(ymd(b['開催日'])))
     .map((r) => {
       const id = String(r['イベントID']);
@@ -207,6 +264,7 @@ function adminData(members, att) {
         eventId: id, date: ymd(r['開催日']), title: r['タイトル'],
         start: r['開始時刻'] instanceof Date ? Utilities.formatDate(r['開始時刻'], TZ, 'H:mm') : String(r['開始時刻'] || ''),
         venue: r['場所'], note: r['告知文'], deadline: ymd(r['回答締切']), type: r['種類'], published: isTrue(r['公開']),
+        report: String(r['レポート'] || ''), photos: splitUrls(r['写真URL']),
         yes: pick('参加'), maybe: pick('未定'), no: pick('不参加'),
         none: names.filter((n) => !ans[n.userId]).map((n) => n.name)
       };
@@ -223,13 +281,43 @@ function saveEvent(e) {
   const t = table('イベント');
   const cur = e.eventId ? t.rows.find((r) => String(r['イベントID']) === String(e.eventId)) : null;
   const id = cur ? String(cur['イベントID']) : 'e' + Utilities.formatDate(new Date(), TZ, 'yyyyMMddHHmmss');
-  writeRow(t, cur ? cur._row : null, {
+  const before = cur ? splitUrls(cur['写真URL']) : [];
+  const photos = keepOrSave(e.photos, before, id, 8);
+  const rowNum = writeRow(t, cur ? cur._row : null, {
     'イベントID': id, '開催日': date, 'タイトル': title, '開始時刻': clip(e.start, 20), '場所': clip(e.venue, 80),
-    '告知文': clip(e.note, 800), '回答締切': deadline, '種類': clip(e.type, 20) || 'イベント', '公開': !!e.published
+    '告知文': clip(e.note, 800), '回答締切': deadline, '種類': clip(e.type, 20) || 'イベント', '公開': !!e.published,
+    'レポート': clip(e.report, 2000), '写真URL': photos.join('\n')
   });
+  t.sh.getRange(rowNum, t.head.indexOf('公開') + 1).insertCheckboxes().setValue(!!e.published);
 }
 
-function saveProfile(userId, p, pictureUrl, photoData) {
+function saveNews(n) {
+  const clip = (s, k) => String(s || '').trim().slice(0, k);
+  const date = clip(n.date, 10), title = clip(n.title, 60);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) throw new Error('日付とタイトルを入力してください');
+  const t = table('お知らせ');
+  const cur = n.id ? t.rows.find((r) => String(r['ID']) === String(n.id)) : null;
+  const id = cur ? String(cur['ID']) : 'n' + Utilities.formatDate(new Date(), TZ, 'yyyyMMddHHmmss');
+  const image = keepOrSave(n.image ? [n.image] : [], cur && cur['画像URL'] ? [String(cur['画像URL'])] : [], id, 1)[0] || '';
+  const rowNum = writeRow(t, cur ? cur._row : null, {
+    'ID': id, '日付': date, '種類': clip(n.type, 20) || '祭りの進捗', 'タイトル': title, '本文': clip(n.body, 2000), '画像URL': image, '公開': !!n.published
+  });
+  t.sh.getRange(rowNum, t.head.indexOf('公開') + 1).insertCheckboxes().setValue(!!n.published);
+}
+
+// 画像リスト: 既存のURLはそのまま、data:URL は新しく保存。外されたものはゴミ箱へ。
+function keepOrSave(list, before, prefix, max) {
+  const out = [];
+  (Array.isArray(list) ? list : []).slice(0, max).forEach((v, i) => {
+    v = String(v || '');
+    if (v.indexOf('data:') === 0) out.push(saveImage(v, prefix + '_' + Date.now() + '_' + i));
+    else if (before.indexOf(v) >= 0) out.push(v);
+  });
+  before.filter((u) => out.indexOf(u) < 0).forEach(trashOwn);
+  return out;
+}
+
+function saveProfile(userId, p, pictureUrl, photoData, ref) {
   const req = ['name', 'company', 'title', 'bio'];
   req.forEach((k) => { if (!String(p[k] || '').trim()) throw new Error('必須の項目が入力されていません'); });
   const clip = (s, n) => String(s || '').trim().slice(0, n);
@@ -242,11 +330,20 @@ function saveProfile(userId, p, pictureUrl, photoData) {
     '写真URL': photoUrlFor(userId, cur ? String(cur['写真URL'] || '') : '', pictureUrl, photoData),
     'ランク': cur ? cur['ランク'] : 'ルーキー',
     '入会年月': cur ? cur['入会年月'] : Utilities.formatDate(new Date(), TZ, 'yyyy.MM'),
-    '紹介者': cur ? cur['紹介者'] : '',
+    '紹介者': cur ? cur['紹介者'] : referrerName(t.rows, ref, p.referrer),
     '登録日時': cur ? cur['登録日時'] : now(),
     '更新日時': now()
   };
   writeRow(t, cur ? cur._row : null, obj);
+}
+
+// 紹介者: 招待リンクから来たらその人、なければ本人が書いた名前
+function referrerName(rows, ref, typed) {
+  if (ref) {
+    const by = rows.find((r) => r.userId && inviteCode(r.userId) === String(ref));
+    if (by) return by['氏名'];
+  }
+  return String(typed || '').trim().slice(0, 40);
 }
 
 function saveAnswer(userId, eventId, answer) {
@@ -270,19 +367,26 @@ function saveAnswer(userId, eventId, answer) {
 const OWN_PHOTO = 'https://lh3.googleusercontent.com/d/';
 function photoUrlFor(userId, current, linePicture, photoData) {
   if (photoData) {
-    const m = String(photoData).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
-    if (!m) throw new Error('写真の形式が正しくありません');
-    const bytes = Utilities.base64Decode(m[2]);
-    if (bytes.length > 1500000) throw new Error('写真が大きすぎます');
-    const file = photoFolder().createFile(Utilities.newBlob(bytes, m[1], userId + '_' + Date.now() + '.jpg'));
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    if (current.indexOf(OWN_PHOTO) === 0) {
-      try { DriveApp.getFileById(current.slice(OWN_PHOTO.length)).setTrashed(true); } catch (e) {}
-    }
-    return OWN_PHOTO + file.getId();
+    const url = saveImage(photoData, userId + '_' + Date.now());
+    trashOwn(current);
+    return url;
   }
   if (current.indexOf(OWN_PHOTO) === 0) return current;
   return String(linePicture || '').slice(0, 400) || current;
+}
+function saveImage(dataUrl, name) {
+  const m = String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!m) throw new Error('写真の形式が正しくありません');
+  const bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > 1500000) throw new Error('写真が大きすぎます');
+  const file = photoFolder().createFile(Utilities.newBlob(bytes, m[1], name + '.jpg'));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return OWN_PHOTO + file.getId();
+}
+function trashOwn(url) {
+  url = String(url || '');
+  if (url.indexOf(OWN_PHOTO) !== 0) return;
+  try { DriveApp.getFileById(url.slice(OWN_PHOTO.length)).setTrashed(true); } catch (e) {}
 }
 function photoFolder() {
   const id = String(setting('写真フォルダID') || '');

@@ -7,6 +7,16 @@
 
   let idToken = null;
   let lineProfile = null;
+  // 招待リンク (?ref=xxxx) の紹介コード。ログインで画面が切り替わっても消えないよう保存しておく
+  let ref = '';
+  function readRef() {
+    let r = new URLSearchParams(location.search).get('ref') || '';
+    if (!r) { const st = new URLSearchParams(location.search).get('liff.state'); if (st) r = new URLSearchParams(st.replace(/^[^?]*\?/, '')).get('ref') || ''; }
+    r = r.replace(/[^0-9a-f]/gi, '').slice(0, 20);
+    try { if (r) sessionStorage.setItem('fnv_ref', r); else r = sessionStorage.getItem('fnv_ref') || ''; } catch (e) {}
+    ref = r;
+  }
+  readRef();
 
   async function initLiff() {
     if (DEMO && !window.liff) return;
@@ -21,17 +31,18 @@
       liff.login({ redirectUri: location.href });
       await new Promise(() => {}); // ログイン画面へ移動するまで待つ
     }
+    readRef();
     idToken = liff.getIDToken();
     try { lineProfile = await liff.getProfile(); } catch (e) { lineProfile = null; }
   }
 
   async function call(action, data) {
-    if (DEMO) return Demo.call(action, data || {}, lineProfile);
+    if (DEMO) return Demo.call(action, Object.assign({ ref }, data || {}), lineProfile);
     const res = await fetch(C.API_URL, {
       method: 'POST',
       // text/plain にすると GAS へのリクエストで事前確認(CORS)が発生しない
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ action, idToken }, data || {}))
+      body: JSON.stringify(Object.assign({ action, idToken, ref }, data || {}))
     });
     const json = await res.json();
     if (json.error) throw new Error(json.error);
@@ -56,7 +67,14 @@
         { eventId: 'e1', date: ymd(add(19)), title: 'FNV 交流会', start: '', venue: '天神（会場は個別にご連絡します）', note: '奮ってご参加ください。知り合いを誘っての参加も大歓迎です。会員以外の方もゲストとして参加できます。', deadline: ymd(add(13)), type: '交流会', yesCount: 8 },
         { eventId: 'e2', date: ymd(add(33)), title: '定例会：各社プレゼンとフィードバック', start: '', venue: '天神', note: '', deadline: ymd(add(26)), type: '定例会', yesCount: 3 }
       ],
-      answers: {}
+      answers: {},
+      news: [
+        { id: 'n2', date: ymd(add(-2)), type: '祭りの進捗', title: '祭りの名前が「Fukuoka New Vintage」に決まりました', body: '定例会で話し合い、祭りの名前が決まりました。\n福岡の新しいヴィンテージ＝100年後に「古き良き」と言われる祭りを、いまからつくります。', image: '', published: true },
+        { id: 'n1', date: ymd(add(-12)), type: '祭りの進捗', title: 'ドローンショーのシミュレーションを作りました', body: 'アクロス福岡の上空で、どのくらいの機数でどんな絵が描けるかを試せるシミュレーターができました。次回の定例会で見てもらいます。', image: '', published: true }
+      ],
+      archive: [
+        { eventId: 'e0', date: ymd(add(-20)), title: 'FNV キックオフ交流会', type: '交流会', venue: '天神', report: '学生から経営者まで12名が集まりました。自己紹介のあと、「どんな祭りにしたいか」を全員で出し合い、100を超えるアイデアが出ました。次回はこのアイデアを絞り込みます。', photos: [], yesCount: 12 }
+      ]
     };
     function adminData() {
       const all = state.members.concat(state.me ? [state.me] : []);
@@ -68,8 +86,10 @@
           const L = { yes: f.yes.slice(), maybe: f.maybe.slice(), no: f.no.slice() };
           if (mine && state.me) L[mine].push(state.me.name);
           const answered = [].concat(L.yes, L.maybe, L.no);
-          return Object.assign({}, e, L, { published: e.published !== false, none: all.map((m) => m.name).filter((n) => answered.indexOf(n) < 0) });
-        })
+          return Object.assign({ report: '', photos: [] }, e, L, { published: e.published !== false, none: all.map((m) => m.name).filter((n) => answered.indexOf(n) < 0) });
+        }).concat(state.archive.map((e) => Object.assign({ yes: [], maybe: [], no: [], none: [], published: true, deadline: '', note: '', start: '' }, e)))
+          .sort((a, b) => a.date.localeCompare(b.date)),
+        news: state.news.slice()
       };
     }
     function payload() {
@@ -78,6 +98,9 @@
         members: state.me ? state.members.concat([state.me]) : [],
         events: state.events.filter((e) => e.published !== false).map((e) => Object.assign({}, e, { myAnswer: state.answers[e.eventId] || '' })),
         admin: state.me ? adminData() : null,
+        archive: state.archive.slice(),
+        news: state.news.filter((n) => n.published),
+        inviter: state.me ? '' : (state.ref ? '扈山 哲平' : ''),
         demo: true
       };
     }
@@ -85,20 +108,33 @@
       call(action, data, profile) {
         return new Promise((resolve, reject) => setTimeout(() => {
           try {
+            if (data.ref) state.ref = data.ref;
             if (action === 'bootstrap') return resolve(payload());
             if (action === 'saveProfile') {
               const p = data.profile;
-              state.me = Object.assign(state.me || { id: 'me', rank: 'ルーキー', isAdmin: true, joinedAt: ymd(today).slice(0, 7).replace('-', '.'), inviteCount: 0 }, p,
+              const first = !state.me;
+              state.me = Object.assign(state.me || { id: 'me', rank: 'ルーキー', isAdmin: true, inviteCode: 'demo01', joinedAt: ymd(today).slice(0, 7).replace('-', '.'), inviteCount: 0 }, p,
                 { photoUrl: data.photoData || (state.me && state.me.photoUrl) || (profile && profile.pictureUrl) || '' });
+              if (first) { const by = state.ref ? '扈山 哲平' : p.referrer; const m = state.members.find((x) => x.name === by); if (m) m.inviteCount += 1; }
               return resolve(payload());
             }
             if (action === 'adminSaveEvent') {
               const e = data.event;
               if (!e.date || !e.title) throw new Error('開催日とタイトルを入力してください');
+              const past = state.archive.find((x) => x.eventId === e.eventId);
+              if (past) { Object.assign(past, e); return resolve(payload()); }
               const cur = state.events.find((x) => x.eventId === e.eventId);
               if (cur) Object.assign(cur, e);
               else state.events.push(Object.assign({ eventId: 'e' + Date.now(), yesCount: 0 }, e));
               state.events.sort((a, b) => a.date.localeCompare(b.date));
+              return resolve(payload());
+            }
+            if (action === 'adminSaveNews') {
+              const n = data.news;
+              if (!n.date || !n.title) throw new Error('日付とタイトルを入力してください');
+              const cur = state.news.find((x) => x.id === n.id);
+              if (cur) Object.assign(cur, n); else state.news.push(Object.assign({}, n, { id: 'n' + Date.now() }));
+              state.news.sort((a, b) => b.date.localeCompare(a.date));
               return resolve(payload());
             }
             if (action === 'answer') {
@@ -121,6 +157,7 @@
     initLiff,
     call,
     lineProfile: () => lineProfile,
+    ref: () => ref,
     isInLine: () => !!(window.liff && liff.isInClient && liff.isInClient())
   };
 })();

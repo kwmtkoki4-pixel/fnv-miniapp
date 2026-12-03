@@ -15,7 +15,7 @@
   const rankLv = (name) => (RANKS.find((r) => r.name === name) || RANKS[0]).lv;
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
 
-  let S = { me: null, members: [], events: [], demo: false };
+  let S = { me: null, members: [], events: [], archive: [], news: [], demo: false };
   let ui = { confirming: null, busy: false, preview: null, query: '' };
 
   // ---------- 小物 ----------
@@ -33,6 +33,8 @@
     $toast.textContent = msg; $toast.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(() => { $toast.hidden = true; }, 3200);
   }
+  function para(t) { return esc(t).replace(/\n/g, '<br>'); }
+  function ymdOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   function avatar(m, cls) {
     return m.photoUrl
       ? `<img class="${cls}" src="${esc(m.photoUrl)}" alt="">`
@@ -131,12 +133,89 @@
       </section>` : '<section class="empty">次の予定は準備中です。決まりしだいお知らせします。</section>'}
 
       <div class="tiles">
-        <div class="tile"><span class="eyebrow">MATSURI</span><span><span class="num">${fest > 0 ? fest : 0}</span> 日</span><small>祭りの開催まで</small></div>
+        <a class="tile" href="#news"><span class="eyebrow">MATSURI</span><span><span class="num">${fest > 0 ? fest : 0}</span> 日</span><small>祭りの開催まで</small></a>
         <a class="tile" href="#members"><span class="eyebrow">MEMBERS</span><span><span class="num">${S.members.length}</span> 名</span><small>メンバーを見る</small></a>
         <a class="tile rank-tile r${rankLv(me.rank)}" href="#me"><span class="eyebrow">MY CARD</span><b>${esc(me.rank || 'ルーキー')}</b><small>会員証を見る</small></a>
-        <a class="tile accent" href="https://line.me/R/nv/recommendOA/${encodeURIComponent(C.OA_ID)}"><span class="eyebrow">INVITE</span><b>仲間を誘う</b><small>公式LINEを紹介する</small></a>
+        <button class="tile accent" data-act="invite"><span class="eyebrow">INVITE</span><b>仲間を誘う</b><small>招待リンクを送る</small></button>
       </div>
+
+      <section class="progress">
+        <div class="sec-head"><div><span class="eyebrow">PROGRESS</span><h2>祭りの進捗</h2></div>${S.news.length ? '<a href="#news" class="link">すべて見る</a>' : ''}</div>
+        ${S.news.length ? S.news.slice(0, 2).map(newsCard).join('') : '<p class="sub">進捗はここでお知らせします。</p>'}
+      </section>
+
+      ${S.archive.length ? `<a href="#archive" class="arch-link"><span><span class="eyebrow">ARCHIVE</span><b>過去のイベント</b><small>${esc(S.archive[0].title)} ほか${S.archive.length}件</small></span><span aria-hidden="true">→</span></a>` : ''}
     </main>`;
+  }
+
+  // ---------- 祭りの進捗 ----------
+  function newsCard(n) {
+    return `
+    <button class="news" data-act="openNews" data-id="${esc(n.id)}">
+      ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}
+      <span class="news-t"><small>${esc(n.date.replace(/-/g, '.'))}・${esc(n.type)}</small><b>${esc(n.title)}</b><span class="news-b">${esc(n.body.slice(0, 60))}${n.body.length > 60 ? '…' : ''}</span></span>
+    </button>`;
+  }
+  function viewNews() {
+    return `${demoBar()}
+    <header class="pagehead"><a href="#home" class="back">← ホームへ戻る</a><span class="eyebrow">PROGRESS</span><h1>祭りの進捗</h1><p>第1弾「${esc(C.FESTIVAL_NAME)}」まで、あと<span class="num"> ${Math.max(daysLeft(C.FESTIVAL_DATE), 0)} </span>日。決まったことをここでお知らせします。</p></header>
+    <main class="main">
+      ${S.news.length ? S.news.map(newsCard).join('') : '<section class="empty">まだ投稿はありません。</section>'}
+    </main>`;
+  }
+  function openNews(id) {
+    const n = S.news.find((x) => x.id === id);
+    if (!n) return;
+    openSheet(`${esc(n.title)}`, `
+      ${n.image ? `<img class="sheet-img" src="${esc(n.image)}" alt="">` : ''}
+      <section><div class="eyebrow dk">${esc(n.date.replace(/-/g, '.'))}・${esc(n.type)}</div><h2 class="sheet-h">${esc(n.title)}</h2><p>${para(n.body)}</p></section>`);
+  }
+
+  // ---------- 過去のイベント ----------
+  function viewArchive() {
+    return `${demoBar()}
+    <header class="pagehead"><a href="#events" class="back">← 出欠へ戻る</a><span class="eyebrow">ARCHIVE</span><h1>過去のイベント</h1><p>これまでの交流会・定例会の様子です。</p></header>
+    <main class="main">
+      ${S.archive.length ? S.archive.map((ev) => `
+      <article class="event arch">
+        <div class="ev-head"><span class="eyebrow">${esc(ev.type || 'イベント')}</span><span class="pill">参加 ${Number(ev.yesCount || 0)}名</span></div>
+        <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${ev.date.slice(0, 4)}年・${wday(ev.date)}</span></div>
+        <h2>${esc(ev.title)}</h2>
+        ${ev.photos && ev.photos.length ? `<div class="photos">${ev.photos.map((u) => `<button data-act="zoom" data-src="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+        ${ev.report ? `<p class="note">${para(ev.report)}</p>` : '<p class="sub">レポートは準備中です。</p>'}
+        ${S.me.isAdmin ? `<a href="#admin/${encodeURIComponent(ev.eventId)}" class="btn outline">写真・レポートを編集</a>` : ''}
+      </article>`).join('') : '<section class="empty">まだ過去のイベントはありません。</section>'}
+    </main>`;
+  }
+
+  // ---------- 仲間を誘う ----------
+  function inviteUrl() { return `https://miniapp.line.me/${C.LIFF_ID}?ref=${encodeURIComponent(S.me.inviteCode || '')}`; }
+  function inviteText() {
+    return `【FNVへのお誘い】\n福岡で「100年続く祭り」をみんなでつくる集まり、Fukuoka New Vintage（FNV）に参加しています。\n学生から経営者まで、いろんな人が集まっていて、交流会もあります。会費は無料です。\nよかったら一緒にどうですか？\n\n▼ここから参加登録できます\n${inviteUrl()}\n\n${S.me.name}より`;
+  }
+  function openInvite() {
+    openSheet('仲間を誘う', `
+      <section><div class="eyebrow dk">INVITE</div><h2 class="sheet-h">仲間を誘う</h2>
+        <p>あなた専用の招待リンクを、LINEで友だちに送れます。このリンクから登録した人は、紹介者があなたとして記録されます。</p></section>
+      <section><div class="eyebrow dk">送るメッセージ</div><p class="preview">${para(inviteText())}</p></section>
+      <button class="btn primary wide" data-act="shareInvite">LINEで友だちに送る</button>
+      <button class="btn outline" data-act="copyInvite">リンクだけコピー</button>
+      <p class="sub center">これまでに紹介した人 <b class="num">${Number(S.me.inviteCount || 0)}</b> 名</p>`);
+  }
+  async function shareInvite() {
+    const text = inviteText();
+    try {
+      if (window.liff && liff.isApiAvailable && liff.isApiAvailable('shareTargetPicker')) {
+        const r = await liff.shareTargetPicker([{ type: 'text', text }]);
+        if (r) { toast('送りました。ありがとうございます！'); closeSheet(); }
+        return;
+      }
+    } catch (e) { /* 使えないときは下の方法で送る */ }
+    location.href = 'https://line.me/R/share?text=' + encodeURIComponent(text);
+  }
+  async function copyInvite() {
+    try { await navigator.clipboard.writeText(inviteUrl()); toast('リンクをコピーしました'); }
+    catch (e) { window.prompt('このリンクをコピーしてください', inviteUrl()); }
   }
 
   function viewEvents() {
@@ -165,6 +244,7 @@
         </div>
         ${rsvp(ev, false)}
       </article>`).join('') : '<section class="empty">次の予定は準備中です。</section>'}
+      ${S.archive.length ? `<a href="#archive" class="arch-link"><span><span class="eyebrow">ARCHIVE</span><b>過去のイベント</b><small>写真とレポート ${S.archive.length}件</small></span><span aria-hidden="true">→</span></a>` : ''}
     </main>`;
   }
 
@@ -217,6 +297,12 @@
         <ol class="steps">${RANKS.map((r) => `<li class="${r.lv === mine ? 'cur' : ''}"><span class="num">${r.lv}</span><span><b>${r.name}</b><small>${r.perk}</small></span></li>`).join('')}</ol>
         <p class="sub">ランクは運営が定期的に見直します。</p>
       </section>
+      <section class="block">
+        <div class="eyebrow">INVITE</div>
+        <h2>仲間を誘う</h2>
+        <p class="sub">これまでに紹介した人 <b class="num">${Number(me.inviteCount || 0)}</b> 名</p>
+        <button class="btn primary" data-act="invite">招待リンクを送る</button>
+      </section>
       <section class="block soft">
         <div class="eyebrow">HOW TO RANK UP</div>
         <h2>ランクが上がる関わり方</h2>
@@ -263,6 +349,9 @@
         ${field('f_bio', '事業内容・自己紹介', true, m.bio, 'どんなことをしているか、FNVでやってみたいこと', true)}
         ${field('f_interests', 'つながりたい分野', false, m.interests, '例：飲食、デザイン、採用')}
         ${field('f_sns', 'HP・SNS', false, m.sns, 'https://')}
+        ${first ? (S.inviter
+          ? `<div class="field"><span>紹介者</span><p class="fixed">${esc(S.inviter)}さんからの招待です</p></div>`
+          : field('f_ref', '紹介者', false, '', 'FNVを紹介してくれた人の名前（いれば）')) : ''}
         <p class="err" id="ferr" hidden></p>
         <button class="btn primary wide" type="submit" ${ui.busy ? 'disabled' : ''}>${first ? '登録してはじめる' : '保存する'}</button>
         ${first ? '<p class="sub center">プロフィールは、あとからマイページで変更できます</p>' : ''}
@@ -273,7 +362,11 @@
   // ---------- 運営 ----------
   function viewAdmin() {
     const A = (S.admin && S.admin.events) || [];
-    const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const t = ymdOf(new Date());
+    const from = ymdOf(new Date(Date.now() - 30 * 86400000));
+    const recent = A.filter((ev) => ev.date >= from);
+    const older = A.filter((ev) => ev.date < from).reverse();
+    const N = (S.admin && S.admin.news) || [];
     const list = (label, cls, names) => `
       <details class="who ${cls}"${cls === 'none' && names.length ? ' open' : ''}>
         <summary><span>${label}</span><b>${names.length}</b></summary>
@@ -282,8 +375,8 @@
     return `${demoBar()}
     <header class="pagehead"><span class="eyebrow">ADMIN</span><h1>運営</h1><p>運営メンバーだけに表示されています。出欠の確認とイベントの追加ができます。</p></header>
     <main class="main">
-      <a href="#admin/new" class="btn primary wide">＋ イベントを追加</a>
-      ${A.length ? A.map((ev) => `
+      <div class="adm-btns"><a href="#admin/new" class="btn primary">＋ イベント</a><a href="#admin/news/new" class="btn primary">＋ 祭りの進捗</a></div>
+      ${recent.length ? recent.map((ev) => `
       <article class="event adm${ev.date < t ? ' past' : ''}">
         <div class="ev-head"><span class="eyebrow">${esc(ev.type || 'イベント')}${ev.date < t ? '・終了' : ''}</span>${ev.published ? '<span class="pill a-yes">公開中</span>' : '<span class="pill">非公開</span>'}</div>
         <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${wday(ev.date)}</span></div>
@@ -296,9 +389,16 @@
           <div class="warn"><b class="num">${ev.none.length}</b><small>未回答</small></div>
         </div>
         ${list('参加', 'yes', ev.yes)}${list('未定', 'maybe', ev.maybe)}${list('不参加', 'no', ev.no)}${list('未回答', 'none', ev.none)}
-        <a href="#admin/${encodeURIComponent(ev.eventId)}" class="btn outline">編集する</a>
-      </article>`).join('') : '<section class="empty">イベントはまだありません。</section>'}
-      <p class="sub">ランクの変更や紹介者の記入は、スプレッドシートの「メンバー」シートで行います。</p>
+        <a href="#admin/${encodeURIComponent(ev.eventId)}" class="btn outline">${ev.date < t ? '写真・レポートを編集' : '編集する'}</a>
+      </article>`).join('') : '<section class="empty">直近のイベントはありません。</section>'}
+      ${older.length ? `<details class="who"><summary><span>それより前のイベント</span><b>${older.length}</b></summary>
+        <ul class="adm-list">${older.map((ev) => `<li><a href="#admin/${encodeURIComponent(ev.eventId)}"><span class="num">${ev.date.replace(/-/g, '.')}</span>${esc(ev.title)}</a></li>`).join('')}</ul></details>` : ''}
+      <section class="block">
+        <div class="eyebrow">PROGRESS</div>
+        <h2>祭りの進捗の投稿</h2>
+        ${N.length ? `<ul class="adm-list">${N.map((n) => `<li><a href="#admin/news/${encodeURIComponent(n.id)}"><span class="num">${n.date.replace(/-/g, '.')}</span>${esc(n.title)}${n.published ? '' : '<span class="pill">非公開</span>'}</a></li>`).join('')}</ul>` : '<p class="sub">まだ投稿はありません。</p>'}
+      </section>
+      <p class="sub">ランクの変更や紹介者の修正は、スプレッドシートの「メンバー」シートで行います。</p>
     </main>`;
   }
 
@@ -320,6 +420,9 @@
         <label class="field"><span>告知文 <i>任意</i></span><textarea id="e_note" rows="5" placeholder="テーマや内容、持ち物など">${esc(ev.note || '')}</textarea></label>
         <label class="field"><span>回答締切 <i>空欄なら開催日の6日前</i></span><input id="e_deadline" type="date" value="${esc(ev.deadline || '')}"></label>
         <label class="check"><input id="e_pub" type="checkbox" ${ev.published ? 'checked' : ''}><span>公開する（チェックを外すと会員には表示されません）</span></label>
+        <div class="sep"><span class="eyebrow">AFTER THE EVENT</span><p class="sub">終わったあとに書くと「過去のイベント」に載ります。</p></div>
+        <label class="field"><span>当日のレポート <i>任意</i></span><textarea id="e_report" rows="5" placeholder="何人集まったか、どんな話が出たか、次につながること">${esc(ev.report || '')}</textarea></label>
+        <div class="field"><span>写真 <i>8枚まで</i></span>${photoPicker('e_photos', ev.photos || [], 8)}</div>
         <p class="err" id="eerr" hidden></p>
         <button class="btn primary wide" type="submit">${isNew ? '追加する' : '保存する'}</button>
       </form>
@@ -334,15 +437,83 @@
       const date = v('e_date');
       let deadline = v('e_deadline');
       if (!deadline && date) { const d = parseDate(date); d.setDate(d.getDate() - 6); deadline = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-      const event = { eventId: f.dataset.id || '', type: v('e_type'), title: v('e_title'), date, start: v('e_start'), venue: v('e_venue'), note: document.getElementById('e_note').value.trim(), deadline, published: document.getElementById('e_pub').checked };
+      const event = { eventId: f.dataset.id || '', type: v('e_type'), title: v('e_title'), date, start: v('e_start'), venue: v('e_venue'), note: document.getElementById('e_note').value.trim(), deadline, published: document.getElementById('e_pub').checked,
+        report: document.getElementById('e_report').value.trim(), photos: pickerValues('e_photos') };
       const err = document.getElementById('eerr');
       if (!event.title || !event.date) { err.textContent = 'タイトルと開催日を入力してください'; err.hidden = false; return; }
-      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '保存中…';
       try {
         S = await API.call('adminSaveEvent', { event });
         toast(event.eventId ? 'イベントを保存しました' : 'イベントを追加しました');
         location.hash = '#admin';
-      } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; btn.textContent = '保存する'; }
+    });
+  }
+
+  // 写真の選択（既存のURLと、新しく選んだ画像の dataURL を並べて持つ）
+  function photoPicker(id, urls, max) {
+    return `<div class="picker" id="${id}" data-max="${max}">
+      ${urls.map((u) => pickItem(u)).join('')}
+      <label class="pick-add"${urls.length >= max ? ' hidden' : ''}>＋<input type="file" accept="image/*" ${max > 1 ? 'multiple' : ''} hidden></label>
+    </div>`;
+  }
+  function pickItem(u) { return `<span class="pick" data-src="${esc(u)}"><img src="${esc(u)}" alt=""><button type="button" data-act="unpick" aria-label="この写真を外す">×</button></span>`; }
+  function pickerValues(id) { return Array.from(document.querySelectorAll(`#${id} .pick`)).map((x) => x.dataset.src); }
+  function bindPicker(id) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    const add = box.querySelector('.pick-add');
+    const max = Number(box.dataset.max);
+    const sync = () => { add.hidden = box.querySelectorAll('.pick').length >= max; };
+    add.querySelector('input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        if (box.querySelectorAll('.pick').length >= max) break;
+        try { add.insertAdjacentHTML('beforebegin', pickItem(await toJpeg(f, 1080, false))); } catch (ex) { toast('画像を読み込めませんでした'); }
+      }
+      e.target.value = ''; sync();
+    });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act=unpick]');
+      if (b) { e.stopPropagation(); b.parentElement.remove(); sync(); }
+    });
+  }
+
+  function viewAdminNews(id) {
+    const isNew = id === 'new';
+    const n = isNew ? { type: '祭りの進捗', date: ymdOf(new Date()), published: true, body: '', image: '' } : ((S.admin && S.admin.news) || []).find((x) => x.id === id);
+    if (!n) return `${demoBar()}<header class="pagehead"><a href="#admin" class="back">← 運営へ戻る</a><h1>見つかりません</h1></header>`;
+    const types = ['祭りの進捗', 'お知らせ'];
+    return `${demoBar()}
+    <header class="pagehead"><a href="#admin" class="back">← 運営へ戻る</a><span class="eyebrow">ADMIN</span><h1>${isNew ? '祭りの進捗を投稿' : '投稿を編集'}</h1></header>
+    <main class="main">
+      <form id="nform" class="form" novalidate data-id="${isNew ? '' : esc(n.id)}">
+        <label class="field"><span>種類</span><select id="n_type">${types.map((t) => `<option${t === n.type ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="field"><span>日付 <em>必須</em></span><input id="n_date" type="date" value="${esc(n.date)}"></label>
+        <label class="field"><span>タイトル <em>必須</em></span><input id="n_title" value="${esc(n.title || '')}" placeholder="例：会場の候補が決まりました"></label>
+        <label class="field"><span>本文 <i>任意</i></span><textarea id="n_body" rows="7" placeholder="決まったこと、次にやること、手伝ってほしいこと">${esc(n.body)}</textarea></label>
+        <div class="field"><span>画像 <i>1枚まで</i></span>${photoPicker('n_image', n.image ? [n.image] : [], 1)}</div>
+        <label class="check"><input id="n_pub" type="checkbox" ${n.published ? 'checked' : ''}><span>公開する（チェックを外すと会員には表示されません）</span></label>
+        <p class="err" id="nerr" hidden></p>
+        <button class="btn primary wide" type="submit">${isNew ? '投稿する' : '保存する'}</button>
+      </form>
+    </main>`;
+  }
+  function bindNewsForm() {
+    const f = document.getElementById('nform');
+    bindPicker('n_image');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = (id) => document.getElementById(id).value.trim();
+      const news = { id: f.dataset.id || '', type: v('n_type'), date: v('n_date'), title: v('n_title'), body: document.getElementById('n_body').value.trim(), image: pickerValues('n_image')[0] || '', published: document.getElementById('n_pub').checked };
+      const err = document.getElementById('nerr');
+      if (!news.title || !news.date) { err.textContent = '日付とタイトルを入力してください'; err.hidden = false; return; }
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '保存中…';
+      try {
+        S = await API.call('adminSaveNews', { news });
+        toast(news.id ? '投稿を保存しました' : '投稿しました');
+        location.hash = '#admin';
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; btn.textContent = '保存する'; }
     });
   }
 
@@ -350,16 +521,20 @@
     const m = S.members.find((x) => String(x.id) === String(id));
     if (!m) return;
     const sns = /^https?:\/\//.test(m.sns || '') ? `<a class="link" href="${esc(m.sns)}" target="_blank" rel="noopener">${esc(m.sns)}</a>` : esc(m.sns);
-    $sheet.innerHTML = `
-      <div class="sheet-bg" data-act="closeSheet"></div>
-      <div class="sheet-in" role="dialog" aria-modal="true" aria-label="${esc(m.name)}さんのプロフィール">
-        <div class="grab"></div>
-        <button class="x" data-act="closeSheet" aria-label="閉じる">×</button>
+    openSheet(`${esc(m.name)}さんのプロフィール`, `
         <div class="cardwrap">${memberCard(m)}</div>
         <section><div class="eyebrow dk">ABOUT</div><p>${esc(m.bio).replace(/\n/g, '<br>') || '—'}</p></section>
         ${m.interests ? `<section><div class="eyebrow dk">つながりたい分野</div><p>${esc(m.interests)}</p></section>` : ''}
         ${m.sns ? `<section><div class="eyebrow dk">HP・SNS</div><p>${sns}</p></section>` : ''}
-        <section><div class="eyebrow dk">INVITED</div><p><span class="num">${Number(m.inviteCount || 0)}</span> 名を紹介</p></section>
+        <section><div class="eyebrow dk">INVITED</div><p><span class="num">${Number(m.inviteCount || 0)}</span> 名を紹介</p></section>`);
+  }
+  function openSheet(label, inner) {
+    $sheet.innerHTML = `
+      <div class="sheet-bg" data-act="closeSheet"></div>
+      <div class="sheet-in" role="dialog" aria-modal="true" aria-label="${label}">
+        <div class="grab"></div>
+        <button class="x" data-act="closeSheet" aria-label="閉じる">×</button>
+        ${inner}
       </div>`;
     $sheet.hidden = false;
     document.body.classList.add('noscroll');
@@ -371,15 +546,21 @@
   function render() {
     if (!S.me) { $app.innerHTML = viewProfile(true); bindForm(true); return; }
     const r = route();
-    if (r.indexOf('admin/') === 0 && S.me.isAdmin) {
-      $app.innerHTML = viewAdminEdit(decodeURIComponent(r.slice(6)));
-      if (document.getElementById('eform')) bindEventForm();
+    if (r.indexOf('admin/news/') === 0 && S.me.isAdmin) {
+      $app.innerHTML = viewAdminNews(decodeURIComponent(r.slice(11)));
+      if (document.getElementById('nform')) bindNewsForm();
       return;
     }
-    const views = { home: viewHome, events: viewEvents, members: viewMembers, me: viewMe, profile: () => viewProfile(false) };
+    if (r.indexOf('admin/') === 0 && S.me.isAdmin) {
+      $app.innerHTML = viewAdminEdit(decodeURIComponent(r.slice(6)));
+      if (document.getElementById('eform')) { bindEventForm(); bindPicker('e_photos'); }
+      return;
+    }
+    const views = { home: viewHome, events: viewEvents, members: viewMembers, me: viewMe, news: viewNews, archive: viewArchive, profile: () => viewProfile(false) };
     if (S.me.isAdmin) views.admin = viewAdmin;
     const v = views[r] ? r : 'home';
-    $app.innerHTML = views[v]() + (v === 'profile' ? '' : nav(v));
+    const tab = { news: 'home', archive: 'events' }[v] || v;
+    $app.innerHTML = views[v]() + (v === 'profile' ? '' : nav(tab));
     if (v === 'profile') bindForm(false);
     if (v === 'members') bindSearch();
   }
@@ -399,7 +580,7 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       try {
-        photoData = await squareJpeg(file, 480);
+        photoData = await toJpeg(file, 480, true);
         const cur = document.getElementById('ph_img');
         const img = document.createElement('img'); img.id = 'ph_img'; img.src = photoData; img.alt = '';
         cur.replaceWith(img);
@@ -409,6 +590,8 @@
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
       const profile = { name: v('f_name'), company: v('f_company'), title: v('f_title'), bio: v('f_bio'), interests: v('f_interests'), sns: v('f_sns') };
+      const refEl = document.getElementById('f_ref');
+      if (refEl) profile.referrer = refEl.value.trim();
       const miss = [['name', '氏名'], ['company', '会社名・学校名'], ['title', '役職・学年'], ['bio', '事業内容・自己紹介']].filter(([k]) => !profile[k]).map(([, l]) => l);
       const err = document.getElementById('ferr');
       if (miss.length) { err.textContent = `${miss.join('、')}を入力してください`; err.hidden = false; return; }
@@ -423,18 +606,25 @@
     });
   }
 
-  // 画像を中央で正方形に切り抜き、size px の JPEG (dataURL) にする
-  function squareJpeg(file, size) {
+  // 画像を JPEG (dataURL) に縮める。square なら中央で正方形に切り抜く
+  function toJpeg(file, size, square) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
-        const s = Math.min(img.naturalWidth, img.naturalHeight);
-        const out = Math.min(size, s);
-        const c = document.createElement('canvas'); c.width = out; c.height = out;
-        c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, out, out);
+        const W = img.naturalWidth, H = img.naturalHeight;
+        const c = document.createElement('canvas');
+        if (square) {
+          const s = Math.min(W, H), out = Math.min(size, s);
+          c.width = out; c.height = out;
+          c.getContext('2d').drawImage(img, (W - s) / 2, (H - s) / 2, s, s, 0, 0, out, out);
+        } else {
+          const k = Math.min(1, size / Math.max(W, H));
+          c.width = Math.round(W * k); c.height = Math.round(H * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        }
         URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.85));
+        resolve(c.toDataURL('image/jpeg', square ? 0.85 : 0.8));
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('load')); };
       img.src = url;
@@ -462,6 +652,11 @@
     else if (act === 'preview') { const lv = Number(el.dataset.lv); ui.preview = lv === rankLv(S.me.rank) ? null : lv; render(); }
     else if (act === 'openMember') openMember(el.dataset.id);
     else if (act === 'closeSheet') closeSheet();
+    else if (act === 'invite') openInvite();
+    else if (act === 'shareInvite') shareInvite();
+    else if (act === 'copyInvite') copyInvite();
+    else if (act === 'openNews') openNews(el.dataset.id);
+    else if (act === 'zoom') openSheet('写真', `<img class="sheet-img full" src="${esc(el.dataset.src)}" alt="">`);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$sheet.hidden) closeSheet(); });
   window.addEventListener('hashchange', () => { ui.preview = null; ui.confirming = null; render(); window.scrollTo(0, 0); });
