@@ -45,6 +45,7 @@ function setup() {
   const rank = ss.getSheetByName('メンバー');
   rank.getRange('I2:I1000').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(RANKS, true).build());
   const st = ss.getSheetByName('設定');
+  st.getRange('B:B').setNumberFormat('@');
   if (st.getLastRow() < 2) {
     st.appendRow(['チャネルID', '2012959699,2012959701,2012959702', 'LIFF IDの「-」より前の数字。開発用・審査用・本番用をカンマ区切りで']);
   }
