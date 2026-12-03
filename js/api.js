@@ -89,7 +89,7 @@
             if (action === 'saveProfile') {
               const p = data.profile;
               state.me = Object.assign(state.me || { id: 'me', rank: 'ルーキー', isAdmin: true, joinedAt: ymd(today).slice(0, 7).replace('-', '.'), inviteCount: 0 }, p,
-                { photoUrl: (profile && profile.pictureUrl) || '' });
+                { photoUrl: data.photoData || (state.me && state.me.photoUrl) || (profile && profile.pictureUrl) || '' });
               return resolve(payload());
             }
             if (action === 'adminSaveEvent') {

@@ -251,8 +251,11 @@
     <main class="main">
       <form id="pform" class="form" novalidate>
         <div class="photo">
-          ${photo ? `<img src="${esc(photo)}" alt="">` : '<span class="ph-empty"></span>'}
-          <p>写真はLINEのプロフィール画像を使います。<br>変えたいときはLINE側で変更してください。</p>
+          ${photo ? `<img id="ph_img" src="${esc(photo)}" alt="">` : '<span class="ph-empty" id="ph_img"></span>'}
+          <div>
+            <label class="btn outline sm">写真を変更<input type="file" id="f_photo" accept="image/*" hidden></label>
+            <p>未設定のときはLINEのアイコンを使います。<br>顔がわかる写真がおすすめです。</p>
+          </div>
         </div>
         ${field('f_name', '氏名', true, name, '例：福岡 太郎')}
         ${field('f_company', '会社名・学校名', true, m.company, '例：株式会社〇〇／〇〇大学')}
@@ -391,6 +394,17 @@
   }
   function bindForm(first) {
     const f = document.getElementById('pform');
+    let photoData = '';
+    document.getElementById('f_photo').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        photoData = await squareJpeg(file, 480);
+        const cur = document.getElementById('ph_img');
+        const img = document.createElement('img'); img.id = 'ph_img'; img.src = photoData; img.alt = '';
+        cur.replaceWith(img);
+      } catch (ex) { toast('画像を読み込めませんでした'); }
+    });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
@@ -400,12 +414,30 @@
       if (miss.length) { err.textContent = `${miss.join('、')}を入力してください`; err.hidden = false; return; }
       ui.busy = true; f.querySelector('button[type=submit]').disabled = true;
       try {
-        S = await API.call('saveProfile', { profile, pictureUrl: (API.lineProfile() || {}).pictureUrl || '' });
+        S = await API.call('saveProfile', { profile, pictureUrl: (API.lineProfile() || {}).pictureUrl || '', photoData });
         toast(first ? '登録しました。ようこそFNVへ！' : 'プロフィールを保存しました');
         location.hash = first ? '#home' : '#me';
       } catch (ex) {
         err.textContent = ex.message; err.hidden = false;
       } finally { ui.busy = false; render(); }
+    });
+  }
+
+  // 画像を中央で正方形に切り抜き、size px の JPEG (dataURL) にする
+  function squareJpeg(file, size) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(img.naturalWidth, img.naturalHeight);
+        const out = Math.min(size, s);
+        const c = document.createElement('canvas'); c.width = out; c.height = out;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, out, out);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('load')); };
+      img.src = url;
     });
   }
 

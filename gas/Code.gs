@@ -66,7 +66,7 @@ function doPost(e) {
     if (req.action !== 'bootstrap') lock.waitLock(10000);
     try {
       if (req.action === 'bootstrap') return json(payload(userId));
-      if (req.action === 'saveProfile') { saveProfile(userId, req.profile || {}, req.pictureUrl); return json(payload(userId)); }
+      if (req.action === 'saveProfile') { saveProfile(userId, req.profile || {}, req.pictureUrl, req.photoData); return json(payload(userId)); }
       if (req.action === 'answer') { saveAnswer(userId, String(req.eventId), String(req.answer)); return json(payload(userId)); }
       if (req.action === 'adminSaveEvent') { requireAdmin(userId); saveEvent(req.event || {}); return json(payload(userId)); }
       throw new Error('不明な操作です');
@@ -130,10 +130,18 @@ function ymd(v) {
   return String(v || '').trim().replace(/\//g, '-');
 }
 function now() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+// 行を書き込む。更新のときは obj にない列の値（運営チェックなど）をそのまま残す。
+// 追加のときは、チェックボックスだけが入った行を飛ばさないよう、A列が空の最初の行に書く。
 function writeRow(t, rowNum, obj) {
-  const vals = t.head.map((h) => (h in obj ? obj[h] : ''));
-  if (rowNum) t.sh.getRange(rowNum, 1, 1, vals.length).setValues([vals]);
-  else t.sh.appendRow(vals);
+  if (!rowNum) {
+    const colA = t.sh.getRange(1, 1, Math.max(t.sh.getLastRow(), 1), 1).getValues();
+    rowNum = colA.length + 1;
+    for (let i = 1; i < colA.length; i++) { if (colA[i][0] === '') { rowNum = i + 1; break; } }
+  }
+  const range = t.sh.getRange(rowNum, 1, 1, t.head.length);
+  const old = range.getValues()[0];
+  range.setValues([t.head.map((h, j) => (h in obj ? obj[h] : old[j]))]);
+  return rowNum;
 }
 
 // ---------- 画面に返すデータ ----------
@@ -219,10 +227,9 @@ function saveEvent(e) {
     'イベントID': id, '開催日': date, 'タイトル': title, '開始時刻': clip(e.start, 20), '場所': clip(e.venue, 80),
     '告知文': clip(e.note, 800), '回答締切': deadline, '種類': clip(e.type, 20) || 'イベント', '公開': !!e.published
   });
-  if (!cur) t.sh.getRange(t.sh.getLastRow(), 9).insertCheckboxes().setValue(!!e.published);
 }
 
-function saveProfile(userId, p, pictureUrl) {
+function saveProfile(userId, p, pictureUrl, photoData) {
   const req = ['name', 'company', 'title', 'bio'];
   req.forEach((k) => { if (!String(p[k] || '').trim()) throw new Error('必須の項目が入力されていません'); });
   const clip = (s, n) => String(s || '').trim().slice(0, n);
@@ -232,7 +239,7 @@ function saveProfile(userId, p, pictureUrl) {
     userId,
     '氏名': clip(p.name, 40), '会社名・学校名': clip(p.company, 60), '役職・学年': clip(p.title, 40),
     '事業内容・自己紹介': clip(p.bio, 600), 'つながりたい分野': clip(p.interests, 120), 'HP・SNS': clip(p.sns, 200),
-    '写真URL': clip(pictureUrl, 400) || (cur ? cur['写真URL'] : ''),
+    '写真URL': photoUrlFor(userId, cur ? String(cur['写真URL'] || '') : '', pictureUrl, photoData),
     'ランク': cur ? cur['ランク'] : 'ルーキー',
     '入会年月': cur ? cur['入会年月'] : Utilities.formatDate(new Date(), TZ, 'yyyy.MM'),
     '紹介者': cur ? cur['紹介者'] : '',
@@ -255,4 +262,39 @@ function saveAnswer(userId, eventId, answer) {
   const cur = t.rows.find((r) => String(r['イベントID']) === eventId && r.userId === userId);
   if (cur && cur['回答'] === '参加') throw new Error('「参加」で確定済みのため変更できません。行けなくなった場合は運営に直接ご連絡ください');
   writeRow(t, cur ? cur._row : null, { 'イベントID': eventId, userId, '氏名': me['氏名'], '回答': label, '回答日時': now() });
+}
+
+// ---------- プロフィール写真 ----------
+// アップロードされた写真はドライブの「FNV メンバー写真」フォルダに保存し、リンクを知っている人が見られる設定にする。
+// 自分で写真を変えた人は、その後もLINEのアイコンで上書きしない。
+const OWN_PHOTO = 'https://lh3.googleusercontent.com/d/';
+function photoUrlFor(userId, current, linePicture, photoData) {
+  if (photoData) {
+    const m = String(photoData).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    if (!m) throw new Error('写真の形式が正しくありません');
+    const bytes = Utilities.base64Decode(m[2]);
+    if (bytes.length > 1500000) throw new Error('写真が大きすぎます');
+    const file = photoFolder().createFile(Utilities.newBlob(bytes, m[1], userId + '_' + Date.now() + '.jpg'));
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    if (current.indexOf(OWN_PHOTO) === 0) {
+      try { DriveApp.getFileById(current.slice(OWN_PHOTO.length)).setTrashed(true); } catch (e) {}
+    }
+    return OWN_PHOTO + file.getId();
+  }
+  if (current.indexOf(OWN_PHOTO) === 0) return current;
+  return String(linePicture || '').slice(0, 400) || current;
+}
+function photoFolder() {
+  const id = String(setting('写真フォルダID') || '');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const folder = DriveApp.createFolder('FNV メンバー写真');
+  const st = sheet('設定');
+  const t = table('設定');
+  const row = t.rows.find((r) => r['項目'] === '写真フォルダID');
+  writeRow(t, row ? row._row : null, { '項目': '写真フォルダID', '値': folder.getId(), '説明': 'プロフィール写真の保存先（自動で作成）' });
+  return folder;
+}
+// 初回に一度実行して、ドライブへのアクセスを許可するための関数
+function authorizeDrive() {
+  photoFolder();
 }
