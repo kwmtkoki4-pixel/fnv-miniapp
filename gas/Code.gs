@@ -88,18 +88,26 @@ function verifyIdToken(idToken) {
   const key = 'tok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
   const hit = cache.get(key);
   if (hit) return hit;
-  const ids = String(setting('チャネルID') || '').split(',').map((s) => s.trim()).filter(Boolean);
-  for (const cid of ids) {
-    const res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
-      method: 'post', payload: { id_token: idToken, client_id: cid }, muteHttpExceptions: true
-    });
-    if (res.getResponseCode() === 200) {
-      const sub = JSON.parse(res.getContentText()).sub;
-      cache.put(key, sub, 600);
-      return sub;
-    }
+  // トークンの中身から発行元のチャネル(aud)を読み、許可リストにあるかを確認してから LINE に検証してもらう
+  let aud = '';
+  try {
+    const part = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = part + '==='.slice((part.length + 3) % 4);
+    aud = String(JSON.parse(Utilities.newBlob(Utilities.base64Decode(pad)).getDataAsString()).aud || '');
+  } catch (e) { throw new Error('ログイン情報を読み取れませんでした'); }
+  const ids = String(setting('チャネルID') || '').split(/[,、\s]+/).map((s) => s.trim()).filter(Boolean);
+  if (ids.indexOf(aud) < 0) {
+    throw new Error('許可されていないチャネルです（' + aud + '）。設定シートのチャネルIDにこの番号を追加してください');
   }
-  throw new Error('ログインの有効期限が切れました。アプリを開き直してください');
+  const res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
+    method: 'post', payload: { id_token: idToken, client_id: aud }, muteHttpExceptions: true
+  });
+  const body = JSON.parse(res.getContentText() || '{}');
+  if (res.getResponseCode() !== 200) {
+    throw new Error('ログインの確認に失敗しました（' + (body.error_description || res.getResponseCode()) + '）。アプリを開き直してください');
+  }
+  cache.put(key, body.sub, 600);
+  return body.sub;
 }
 
 function setting(name) {
