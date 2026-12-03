@@ -13,7 +13,7 @@ const TZ = 'Asia/Tokyo';
 const RANKS = ['ルーキー', 'レギュラー', 'キーマン', 'アンバサダー'];
 
 const SHEETS = {
-  'メンバー': ['userId', '氏名', '会社名・学校名', '役職・学年', '事業内容・自己紹介', 'つながりたい分野', 'HP・SNS', '写真URL', 'ランク', '入会年月', '紹介者', '登録日時', '更新日時'],
+  'メンバー': ['userId', '氏名', '会社名・学校名', '役職・学年', '事業内容・自己紹介', 'つながりたい分野', 'HP・SNS', '写真URL', 'ランク', '入会年月', '紹介者', '登録日時', '更新日時', '運営'],
   'イベント': ['イベントID', '開催日', 'タイトル', '開始時刻', '場所', '告知文', '回答締切', '種類', '公開'],
   '出欠': ['イベントID', 'userId', '氏名', '回答', '回答日時'],
   'ポイント記録': ['日付', '氏名', '内容', 'ポイント', 'メモ'],
@@ -41,6 +41,7 @@ function setup() {
   ev.getRange('I2:I200').insertCheckboxes();
   ev.getRange('I2').setValue(true);
   ss.getSheetByName('メンバー').getRange('J:J').setNumberFormat('@');
+  ss.getSheetByName('メンバー').getRange('N2:N1000').insertCheckboxes();
   const rank = ss.getSheetByName('メンバー');
   rank.getRange('I2:I1000').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(RANKS, true).build());
   const st = ss.getSheetByName('設定');
@@ -66,6 +67,7 @@ function doPost(e) {
       if (req.action === 'bootstrap') return json(payload(userId));
       if (req.action === 'saveProfile') { saveProfile(userId, req.profile || {}, req.pictureUrl); return json(payload(userId)); }
       if (req.action === 'answer') { saveAnswer(userId, String(req.eventId), String(req.answer)); return json(payload(userId)); }
+      if (req.action === 'adminSaveEvent') { requireAdmin(userId); saveEvent(req.event || {}); return json(payload(userId)); }
       throw new Error('不明な操作です');
     } finally {
       if (req.action !== 'bootstrap') lock.releaseLock();
@@ -158,7 +160,57 @@ function payload(userId) {
       };
     });
 
-  return { me: toMember(meRow), members: members.map(toMember), events };
+  const me = toMember(meRow);
+  me.isAdmin = isTrue(meRow['運営']);
+  const out = { me, members: members.map(toMember), events };
+  if (me.isAdmin) out.admin = adminData(members, att);
+  return out;
+}
+
+function isTrue(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+
+function requireAdmin(userId) {
+  const r = table('メンバー').rows.find((x) => x.userId === userId);
+  if (!r || !isTrue(r['運営'])) throw new Error('運営メンバーだけが使える操作です');
+}
+
+// 運営タブ用: 直近30日以降のイベントと、回答ごとの名前一覧
+function adminData(members, att) {
+  const from = ymd(new Date(Date.now() - 30 * 86400000));
+  const names = members.map((m) => ({ userId: m.userId, name: m['氏名'] }));
+  const events = table('イベント').rows
+    .filter((r) => r['イベントID'] && ymd(r['開催日']) >= from)
+    .sort((a, b) => ymd(a['開催日']).localeCompare(ymd(b['開催日'])))
+    .map((r) => {
+      const id = String(r['イベントID']);
+      const ans = {};
+      att.filter((a) => String(a['イベントID']) === id).forEach((a) => { ans[a.userId] = a['回答']; });
+      const pick = (label) => names.filter((n) => ans[n.userId] === label).map((n) => n.name);
+      return {
+        eventId: id, date: ymd(r['開催日']), title: r['タイトル'],
+        start: r['開始時刻'] instanceof Date ? Utilities.formatDate(r['開始時刻'], TZ, 'H:mm') : String(r['開始時刻'] || ''),
+        venue: r['場所'], note: r['告知文'], deadline: ymd(r['回答締切']), type: r['種類'], published: isTrue(r['公開']),
+        yes: pick('参加'), maybe: pick('未定'), no: pick('不参加'),
+        none: names.filter((n) => !ans[n.userId]).map((n) => n.name)
+      };
+    });
+  return { events };
+}
+
+function saveEvent(e) {
+  const clip = (s, n) => String(s || '').trim().slice(0, n);
+  const date = clip(e.date, 10), title = clip(e.title, 60);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) throw new Error('開催日とタイトルを入力してください');
+  const deadline = clip(e.deadline, 10);
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new Error('回答締切の日付が正しくありません');
+  const t = table('イベント');
+  const cur = e.eventId ? t.rows.find((r) => String(r['イベントID']) === String(e.eventId)) : null;
+  const id = cur ? String(cur['イベントID']) : 'e' + Utilities.formatDate(new Date(), TZ, 'yyyyMMddHHmmss');
+  writeRow(t, cur ? cur._row : null, {
+    'イベントID': id, '開催日': date, 'タイトル': title, '開始時刻': clip(e.start, 20), '場所': clip(e.venue, 80),
+    '告知文': clip(e.note, 800), '回答締切': deadline, '種類': clip(e.type, 20) || 'イベント', '公開': !!e.published
+  });
+  if (!cur) t.sh.getRange(t.sh.getLastRow(), 9).insertCheckboxes().setValue(!!e.published);
 }
 
 function saveProfile(userId, p, pictureUrl) {

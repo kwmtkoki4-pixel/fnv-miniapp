@@ -94,11 +94,12 @@
   // ---------- 画面 ----------
   function nav(active) {
     const item = (id, label, path) => `<a href="#${id}" class="${active === id ? 'on' : ''}" ${active === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>${label}</a>`;
-    return `<nav class="nav">
+    return `<nav class="nav" style="grid-template-columns:repeat(${S.me && S.me.isAdmin ? 5 : 4},1fr)">
       ${item('home', 'ホーム', '<path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z"/>')}
       ${item('events', '出欠', '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>')}
       ${item('members', 'メンバー', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14c2.2.6 3.5 2.8 3.5 6"/>')}
       ${item('me', 'マイページ', '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="2.2"/><path d="M13 10.5h5M13 13.5h3.5"/>')}
+      ${S.me && S.me.isAdmin ? item('admin', '運営', '<path d="M12 3l7 3v5c0 4.4-3 8.2-7 10-4-1.8-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>') : ''}
     </nav>`;
   }
   function demoBar() {
@@ -266,6 +267,82 @@
     </main>`;
   }
 
+  // ---------- 運営 ----------
+  function viewAdmin() {
+    const A = (S.admin && S.admin.events) || [];
+    const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const list = (label, cls, names) => `
+      <details class="who ${cls}"${cls === 'none' && names.length ? ' open' : ''}>
+        <summary><span>${label}</span><b>${names.length}</b></summary>
+        <p>${names.length ? names.map(esc).join('、') : 'なし'}</p>
+      </details>`;
+    return `${demoBar()}
+    <header class="pagehead"><span class="eyebrow">ADMIN</span><h1>運営</h1><p>運営メンバーだけに表示されています。出欠の確認とイベントの追加ができます。</p></header>
+    <main class="main">
+      <a href="#admin/new" class="btn primary wide">＋ イベントを追加</a>
+      ${A.length ? A.map((ev) => `
+      <article class="event adm${ev.date < t ? ' past' : ''}">
+        <div class="ev-head"><span class="eyebrow">${esc(ev.type || 'イベント')}${ev.date < t ? '・終了' : ''}</span>${ev.published ? '<span class="pill a-yes">公開中</span>' : '<span class="pill">非公開</span>'}</div>
+        <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${wday(ev.date)}</span></div>
+        <h2>${esc(ev.title)}</h2>
+        <p class="sub">${[ev.start, ev.venue].filter(Boolean).map(esc).join(' ／ ')}${ev.deadline ? `<br>回答締切 ${mdw(ev.deadline)}` : ''}</p>
+        <div class="counts">
+          <div><b class="num">${ev.yes.length}</b><small>参加</small></div>
+          <div><b class="num">${ev.maybe.length}</b><small>未定</small></div>
+          <div><b class="num">${ev.no.length}</b><small>不参加</small></div>
+          <div class="warn"><b class="num">${ev.none.length}</b><small>未回答</small></div>
+        </div>
+        ${list('参加', 'yes', ev.yes)}${list('未定', 'maybe', ev.maybe)}${list('不参加', 'no', ev.no)}${list('未回答', 'none', ev.none)}
+        <a href="#admin/${encodeURIComponent(ev.eventId)}" class="btn outline">編集する</a>
+      </article>`).join('') : '<section class="empty">イベントはまだありません。</section>'}
+      <p class="sub">ランクの変更や紹介者の記入は、スプレッドシートの「メンバー」シートで行います。</p>
+    </main>`;
+  }
+
+  function viewAdminEdit(id) {
+    const isNew = id === 'new';
+    const ev = isNew ? { type: '交流会', published: true } : ((S.admin && S.admin.events) || []).find((e) => e.eventId === id);
+    if (!ev) return `${demoBar()}<header class="pagehead"><a href="#admin" class="back">← 運営へ戻る</a><h1>見つかりません</h1></header>`;
+    const types = ['交流会', '定例会', '勉強会', '祭りの準備', 'その他'];
+    return `${demoBar()}
+    <header class="pagehead"><a href="#admin" class="back">← 運営へ戻る</a><span class="eyebrow">ADMIN</span><h1>${isNew ? 'イベントを追加' : 'イベントを編集'}</h1></header>
+    <main class="main">
+      <form id="eform" class="form" novalidate data-id="${isNew ? '' : esc(ev.eventId)}">
+        <label class="field"><span>種類</span>
+          <select id="e_type">${types.concat(types.indexOf(ev.type) < 0 && ev.type ? [ev.type] : []).map((t) => `<option${t === ev.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label class="field"><span>タイトル <em>必須</em></span><input id="e_title" value="${esc(ev.title || '')}" placeholder="例：FNV 交流会"></label>
+        <label class="field"><span>開催日 <em>必須</em></span><input id="e_date" type="date" value="${esc(ev.date || '')}"></label>
+        <label class="field"><span>開始時刻 <i>任意</i></span><input id="e_start" value="${esc(ev.start || '')}" placeholder="例：19:30〜（空欄なら表示しません）"></label>
+        <label class="field"><span>場所 <i>任意</i></span><input id="e_venue" value="${esc(ev.venue || '')}" placeholder="例：天神（会場は個別にご連絡します）"></label>
+        <label class="field"><span>告知文 <i>任意</i></span><textarea id="e_note" rows="5" placeholder="テーマや内容、持ち物など">${esc(ev.note || '')}</textarea></label>
+        <label class="field"><span>回答締切 <i>空欄なら開催日の6日前</i></span><input id="e_deadline" type="date" value="${esc(ev.deadline || '')}"></label>
+        <label class="check"><input id="e_pub" type="checkbox" ${ev.published ? 'checked' : ''}><span>公開する（チェックを外すと会員には表示されません）</span></label>
+        <p class="err" id="eerr" hidden></p>
+        <button class="btn primary wide" type="submit">${isNew ? '追加する' : '保存する'}</button>
+      </form>
+    </main>`;
+  }
+
+  function bindEventForm() {
+    const f = document.getElementById('eform');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = (id) => document.getElementById(id).value.trim();
+      const date = v('e_date');
+      let deadline = v('e_deadline');
+      if (!deadline && date) { const d = parseDate(date); d.setDate(d.getDate() - 6); deadline = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+      const event = { eventId: f.dataset.id || '', type: v('e_type'), title: v('e_title'), date, start: v('e_start'), venue: v('e_venue'), note: document.getElementById('e_note').value.trim(), deadline, published: document.getElementById('e_pub').checked };
+      const err = document.getElementById('eerr');
+      if (!event.title || !event.date) { err.textContent = 'タイトルと開催日を入力してください'; err.hidden = false; return; }
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      try {
+        S = await API.call('adminSaveEvent', { event });
+        toast(event.eventId ? 'イベントを保存しました' : 'イベントを追加しました');
+        location.hash = '#admin';
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
+    });
+  }
+
   function openMember(id) {
     const m = S.members.find((x) => String(x.id) === String(id));
     if (!m) return;
@@ -291,7 +368,13 @@
   function render() {
     if (!S.me) { $app.innerHTML = viewProfile(true); bindForm(true); return; }
     const r = route();
+    if (r.indexOf('admin/') === 0 && S.me.isAdmin) {
+      $app.innerHTML = viewAdminEdit(decodeURIComponent(r.slice(6)));
+      if (document.getElementById('eform')) bindEventForm();
+      return;
+    }
     const views = { home: viewHome, events: viewEvents, members: viewMembers, me: viewMe, profile: () => viewProfile(false) };
+    if (S.me.isAdmin) views.admin = viewAdmin;
     const v = views[r] ? r : 'home';
     $app.innerHTML = views[v]() + (v === 'profile' ? '' : nav(v));
     if (v === 'profile') bindForm(false);

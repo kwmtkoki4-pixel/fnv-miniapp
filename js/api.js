@@ -58,11 +58,26 @@
       ],
       answers: {}
     };
+    function adminData() {
+      const all = state.members.concat(state.me ? [state.me] : []);
+      const fake = { e1: { yes: ['中村 颯太', '田中 健太'], maybe: ['山本 彩'], no: [] }, e2: { yes: ['扈山 哲平'], maybe: [], no: ['井上 蓮'] } };
+      return {
+        events: state.events.map((e) => {
+          const f = fake[e.eventId] || { yes: [], maybe: [], no: [] };
+          const mine = state.answers[e.eventId];
+          const L = { yes: f.yes.slice(), maybe: f.maybe.slice(), no: f.no.slice() };
+          if (mine && state.me) L[mine].push(state.me.name);
+          const answered = [].concat(L.yes, L.maybe, L.no);
+          return Object.assign({}, e, L, { published: e.published !== false, none: all.map((m) => m.name).filter((n) => answered.indexOf(n) < 0) });
+        })
+      };
+    }
     function payload() {
       return {
         me: state.me,
         members: state.me ? state.members.concat([state.me]) : [],
-        events: state.events.map((e) => Object.assign({}, e, { myAnswer: state.answers[e.eventId] || '' })),
+        events: state.events.filter((e) => e.published !== false).map((e) => Object.assign({}, e, { myAnswer: state.answers[e.eventId] || '' })),
+        admin: state.me ? adminData() : null,
         demo: true
       };
     }
@@ -73,8 +88,17 @@
             if (action === 'bootstrap') return resolve(payload());
             if (action === 'saveProfile') {
               const p = data.profile;
-              state.me = Object.assign(state.me || { id: 'me', rank: 'ルーキー', joinedAt: ymd(today).slice(0, 7).replace('-', '.'), inviteCount: 0 }, p,
+              state.me = Object.assign(state.me || { id: 'me', rank: 'ルーキー', isAdmin: true, joinedAt: ymd(today).slice(0, 7).replace('-', '.'), inviteCount: 0 }, p,
                 { photoUrl: (profile && profile.pictureUrl) || '' });
+              return resolve(payload());
+            }
+            if (action === 'adminSaveEvent') {
+              const e = data.event;
+              if (!e.date || !e.title) throw new Error('開催日とタイトルを入力してください');
+              const cur = state.events.find((x) => x.eventId === e.eventId);
+              if (cur) Object.assign(cur, e);
+              else state.events.push(Object.assign({ eventId: 'e' + Date.now(), yesCount: 0 }, e));
+              state.events.sort((a, b) => a.date.localeCompare(b.date));
               return resolve(payload());
             }
             if (action === 'answer') {

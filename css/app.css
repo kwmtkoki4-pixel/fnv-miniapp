@@ -246,3 +246,23 @@ img{max-width:100%;display:block}
 .toast[hidden]{display:none}
 .ph-empty{background:var(--lav2)}
 .rsvp.dark .btn.ghost{color:var(--day)}
+
+/* 運営 */
+.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.counts>div{background:var(--day);border-radius:6px;padding:10px 4px}
+.counts .num{font-size:26px;display:block}
+.counts small{font-size:11px;color:var(--sub)}
+.counts .warn .num{color:var(--ember-d)}
+.who{border-top:1px solid var(--line)}
+.who summary{display:flex;justify-content:space-between;padding:10px 0;font-size:13px;font-weight:700;cursor:pointer;list-style:none}
+.who summary::-webkit-details-marker{display:none}
+.who summary::after{content:"＋";color:var(--sub);margin-left:8px}
+.who[open] summary::after{content:"－"}
+.who summary span{flex:1}
+.who p{margin:0 0 10px;font-size:13px;line-height:1.8;color:var(--ink)}
+.who.none summary{color:var(--ember-d)}
+.event.past{opacity:.7}
+.field select{border:1px solid var(--lav2);border-radius:6px;padding:12px;font:inherit;font-size:16px;background:#fff;color:var(--night)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.check input{width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--ember-d)}
+.nav a{min-width:0}
