@@ -661,6 +661,11 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$sheet.hidden) closeSheet(); });
   window.addEventListener('hashchange', () => { ui.preview = null; ui.confirming = null; render(); window.scrollTo(0, 0); });
 
+  // サーバーが古い版でも画面が止まらないよう、足りない項目を空で補う
+  function fill(d) { return Object.assign({ members: [], events: [], archive: [], news: [] }, d); }
+  const rawCall = API.call;
+  API.call = async (a, d) => fill(await rawCall(a, d));
+
   async function start() {
     try {
       await API.initLiff();
