@@ -76,7 +76,7 @@
     };
     let msg = '';
     if (locked) msg = `「参加」で確定しています。当日お会いできるのを楽しみにしています。<br><a href="${esc(C.CONTACT_URL)}" class="link">行けなくなったら運営に連絡する</a>`;
-    else if (a === 'maybe') msg = '締切の時点で「未定」のままの場合は、不参加として扱います。';
+    else if (a === 'maybe') msg = `「未定」で受け付けました。締切${ev.deadline ? `（${mdw(ev.deadline)}）` : ''}までは「参加」「不参加」に変えられます。未定のまま締切を過ぎると不参加の扱いです。`;
     else if (a === 'no') msg = '「不参加」で受け付けました。締切までは変更できます。';
     else if (isClosed) msg = '回答の締切を過ぎました。参加したい場合は運営にご連絡ください。';
     return `
@@ -522,7 +522,12 @@
     if (!m) return;
     const sns = /^https?:\/\//.test(m.sns || '') ? `<a class="link" href="${esc(m.sns)}" target="_blank" rel="noopener">${esc(m.sns)}</a>` : esc(m.sns);
     openSheet(`${esc(m.name)}さんのプロフィール`, `
-        <div class="cardwrap">${memberCard(m)}</div>
+        <div class="md-top">
+          <span class="frame md-frame r${rankLv(m.rank)}">${avatar(m, 'md-ph')}<span class="mt-rank">${esc(m.rank || 'ルーキー')}</span></span>
+          <h2 class="md-name">${esc(m.name)}</h2>
+          <p class="md-org">${esc([m.company, m.title].filter(Boolean).join('・'))}</p>
+          ${m.joinedAt ? `<p class="md-since">${esc(m.joinedAt)} 入会</p>` : ''}
+        </div>
         <section><div class="eyebrow dk">ABOUT</div><p>${esc(m.bio).replace(/\n/g, '<br>') || '—'}</p></section>
         ${m.interests ? `<section><div class="eyebrow dk">つながりたい分野</div><p>${esc(m.interests)}</p></section>` : ''}
         ${m.sns ? `<section><div class="eyebrow dk">HP・SNS</div><p>${sns}</p></section>` : ''}
