@@ -275,19 +275,11 @@
   function viewMe() {
     const me = S.me;
     const mine = rankLv(me.rank);
-    const shown = ui.preview || mine;
     return `${demoBar()}
     <header class="mehead">
-      <div class="row"><span class="eyebrow">MEMBER CARD</span><span class="eyebrow ${shown === mine ? '' : 'gold'}">${shown === mine ? 'いまのあなたのランク' : 'プレビュー中'}</span></div>
-      <div class="cardwrap">${memberCard(me, shown)}</div>
-      <p class="hint">ランクが上がると、会員証もアップグレードします（タップで見る）</p>
-      <div class="thumbs">
-        ${RANKS.map((r) => `
-        <button data-act="preview" data-lv="${r.lv}" class="thumb${r.lv === shown ? ' on' : ''}" aria-pressed="${r.lv === shown}">
-          <span class="thumb-box"><span class="thumb-scale">${memberCard(me, r.lv)}</span></span>
-          <span class="thumb-l">${r.name}${r.lv === mine ? '（今）' : ''}</span>
-        </button>`).join('')}
-      </div>
+      <div class="row"><span class="eyebrow">MEMBER CARD</span></div>
+      <div class="cardwrap">${memberCard(me)}</div>
+      <p class="hint">ランクが上がると、会員証もアップグレードします</p>
       <a href="#profile" class="btn outline light">プロフィールを編集</a>
     </header>
     <main class="main">
@@ -699,7 +691,6 @@
       else sendAnswer(el.dataset.ev, el.dataset.ans);
     } else if (act === 'confirmYes') sendAnswer(el.dataset.ev, 'yes');
     else if (act === 'cancelYes') { ui.confirming = null; render(); }
-    else if (act === 'preview') { const lv = Number(el.dataset.lv); ui.preview = lv === rankLv(S.me.rank) ? null : lv; render(); }
     else if (act === 'openMember') openMember(el.dataset.id);
     else if (act === 'closeSheet') closeSheet();
     else if (act === 'invite') openInvite();
