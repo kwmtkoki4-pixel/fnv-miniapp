@@ -1,8 +1,9 @@
 // FNV メンバー（LINEミニアプリ）の設定
 // ここを書き換えるだけで、接続先を切り替えられます。
 window.FNV_CONFIG = {
-  // LINE Developers > FNV メンバー > ウェブアプリ設定 の LIFF ID（開発用）
-  LIFF_ID: '2012959699-z4vdmBHf',
+  // LINE Developers > FNV メンバー > ウェブアプリ設定 の LIFF ID
+  // 本番用: 2012959702-9wTEq3dN ／ 開発用: 2012959699-z4vdmBHf
+  LIFF_ID: '2012959702-9wTEq3dN',
 
   // スプレッドシートのGAS（ウェブアプリ）のURL。空のままだとデモデータで動きます。
   API_URL: 'https://script.google.com/macros/s/AKfycbzoPQm9Lt2Kr3TNrhpYWF7t69zv8Ol8bqVkNjLlL6oMc9v1PgPY14OsJGYzIlp4q50M/exec',
