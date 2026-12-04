@@ -95,7 +95,7 @@
           const mine = state.answers;
           return { name: m.name, photoUrl: m.photoUrl, rank: m.rank, joinedAt: m.joinedAt, events: 3,
             yes: f[0] + (m.id === 'me' ? Object.values(mine).filter((v) => v === 'yes').length : 0), maybe: f[1], no: f[2], none: f[3],
-            leadDays: f[4], lastYes: f[0] ? ymd(add(-20)) : '', invites: m.inviteCount || 0, points: f[5] };
+            leadDays: f[4], lastYes: f[0] ? ymd(add(-20)) : '', invites: m.inviteCount || 0, points: f[5], autoPoints: Math.max(f[5] - 2, 0), manualPoints: Math.min(f[5], 2), candidate: f[5] >= 10 && m.rank === 'ルーキー' ? 'レギュラー' : '' };
         })
       };
     }

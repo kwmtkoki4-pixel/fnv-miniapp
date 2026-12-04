@@ -18,6 +18,8 @@ const SHEETS = {
   'お知らせ': ['ID', '日付', '種類', 'タイトル', '本文', '画像URL', '公開'],
   '出欠': ['イベントID', 'userId', '氏名', '回答', '回答日時'],
   'ポイント記録': ['日付', '氏名', '内容', 'ポイント', 'メモ'],
+  'ポイントルール': ['ルールID', '内容', 'ポイント', '付け方', '説明'],
+  'ポイント（自動）': ['日付', '氏名', '内容', 'ポイント', '根拠'],
   '設定': ['項目', '値', '説明']
 };
 
@@ -61,7 +63,18 @@ function doGet() {
 }
 
 // 新しい版で増えたシートや列を、setup をやり直さなくても自動で足す
-const SCHEMA_VER = 'v2';
+const SCHEMA_VER = 'v3';
+// ポイントルールの初期値。点数はシート「ポイントルール」で変えられる（0にするとそのルールは止まる）
+const DEFAULT_RULES = [
+  ['answer_ontime', '締切までに出欠を回答', 1, '自動', 'イベントごとに1回'],
+  ['attend', '交流会・定例会に参加', 3, '自動', '開催日を過ぎたイベントに「参加」と回答していた人。当日来なかった人は「無断欠席」を手入力'],
+  ['referral_register', '紹介した人が登録', 3, '自動', 'メンバーシートの「紹介者」で判定'],
+  ['referral_attend', '紹介した人が交流会に参加', 5, '自動', '紹介した人が初めてイベントに参加したとき1回'],
+  ['team', '祭りの担当チームで動く', 5, '手入力', '月ごとに「ポイント記録」シートへ'],
+  ['noshow', '「参加」で確定して無断欠席', -3, '手入力', '「ポイント記録」シートへ'],
+  ['rank_regular', 'ランクの目安：レギュラー', 10, '目安', 'この点数を超えた人を「ランクアップ候補」として運営画面に表示'],
+  ['rank_keyman', 'ランクの目安：キーマン', 30, '目安', '同上。アンバサダーは運営が任命']
+];
 function ensureSchema() {
   const cache = CacheService.getScriptCache();
   if (cache.get('schema') === SCHEMA_VER) return;
@@ -76,6 +89,8 @@ function ensureSchema() {
       sh.setFrozenRows(1);
     }
   });
+  const rs = ss.getSheetByName('ポイントルール');
+  if (rs.getLastRow() < 2) rs.getRange(2, 1, DEFAULT_RULES.length, 5).setValues(DEFAULT_RULES);
   cache.put('schema', SCHEMA_VER, 21600);
 }
 
@@ -237,12 +252,15 @@ function memberStats(members, att, inviteCount) {
   const today = ymd(new Date());
   const evs = table('イベント').rows.filter((r) => r['イベントID'] && isTrue(r['公開']))
     .map((r) => ({ id: String(r['イベントID']), date: ymd(r['開催日']), deadline: ymd(r['回答締切']) }));
-  const pts = {};
+  const pts = {}, manual = {};
   table('ポイント記録').rows.forEach((r) => {
     const n = String(r['氏名'] || '').trim();
     const v = Number(r['ポイント']);
-    if (n && !isNaN(v)) pts[n] = (pts[n] || 0) + v;
+    if (n && !isNaN(v) && r['ポイント'] !== '') { pts[n] = (pts[n] || 0) + v; manual[n] = (manual[n] || 0) + v; }
   });
+  const auto = recalcPoints(members, att);
+  Object.keys(auto).forEach((n) => { pts[n] = (pts[n] || 0) + auto[n]; });
+  const rule = rules();
   return members.map((m) => {
     const reg = ymd(m['登録日時']).slice(0, 10) || '0000-00-00';
     // 登録後に締切が来たイベントだけを数える
@@ -264,9 +282,81 @@ function memberStats(members, att, inviteCount) {
       name: m['氏名'], photoUrl: m['写真URL'], rank: RANKS.indexOf(m['ランク']) >= 0 ? m['ランク'] : 'ルーキー',
       joinedAt: String(m['入会年月'] || ''), events: target.length, yes, maybe, no, none, lastYes: last,
       leadDays: lead.length ? Math.round(lead.reduce((x, y) => x + y, 0) / lead.length * 10) / 10 : null,
-      invites: inviteCount[m['氏名']] || 0, points: pts[m['氏名']] || 0
+      invites: inviteCount[m['氏名']] || 0, points: pts[m['氏名']] || 0,
+      autoPoints: auto[m['氏名']] || 0, manualPoints: manual[m['氏名']] || 0,
+      candidate: rankCandidate(m['ランク'], pts[m['氏名']] || 0, rule)
     };
   });
+}
+
+// ---------- ポイント ----------
+function rules() {
+  const out = {};
+  DEFAULT_RULES.forEach((r) => { out[r[0]] = { label: r[1], pt: r[2] }; });
+  const sh = sheet('ポイントルール');
+  if (sh) table('ポイントルール').rows.forEach((r) => {
+    const id = String(r['ルールID'] || '').trim();
+    if (!id) return;
+    const v = Number(r['ポイント']);
+    out[id] = { label: String(r['内容'] || id), pt: isNaN(v) ? 0 : v };
+  });
+  return out;
+}
+function rankCandidate(rank, pt, rule) {
+  const lv = Math.max(RANKS.indexOf(rank), 0);
+  if (lv < 2 && rule.rank_keyman && rule.rank_keyman.pt > 0 && pt >= rule.rank_keyman.pt) return 'キーマン';
+  if (lv < 1 && rule.rank_regular && rule.rank_regular.pt > 0 && pt >= rule.rank_regular.pt) return 'レギュラー';
+  return '';
+}
+// 自動でつくポイントを計算し、シート「ポイント（自動）」を作り直す（ルールを変えると過去分も新しい点数になる）
+function recalcPoints(members, att) {
+  const rule = rules();
+  const today = ymd(new Date());
+  const pt = (k) => (rule[k] ? rule[k].pt : 0);
+  const evs = {};
+  table('イベント').rows.filter((r) => r['イベントID'] && isTrue(r['公開'])).forEach((r) => {
+    evs[String(r['イベントID'])] = { date: ymd(r['開催日']), deadline: ymd(r['回答締切']), title: String(r['タイトル'] || '') };
+  });
+  const byId = {};
+  members.forEach((m) => { byId[m.userId] = m; });
+  const rows = [];
+  const add = (date, name, k, why) => { if (pt(k)) rows.push([date, name, rule[k].label, pt(k), why]); };
+  const firstYes = {};
+  att.forEach((a) => {
+    const m = byId[a.userId], e = evs[String(a['イベントID'])];
+    if (!m || !e) return;
+    const at = ymd(a['回答日時']).slice(0, 10);
+    if (at && (!e.deadline || at <= e.deadline)) add(at, m['氏名'], 'answer_ontime', e.title + '（' + e.date + '）');
+    if (a['回答'] === '参加' && e.date < today) {
+      add(e.date, m['氏名'], 'attend', e.title + '（' + e.date + '）');
+      if (!firstYes[a.userId] || e.date < firstYes[a.userId].date) firstYes[a.userId] = e;
+    }
+  });
+  members.forEach((m) => {
+    const by = String(m['紹介者'] || '').trim();
+    if (!by || !members.some((x) => x['氏名'] === by)) return;
+    add(ymd(m['登録日時']).slice(0, 10), by, 'referral_register', m['氏名'] + 'さんが登録');
+    const f = firstYes[m.userId];
+    if (f) add(f.date, by, 'referral_attend', m['氏名'] + 'さんが' + f.title + 'に参加');
+  });
+  rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  const sh = sheet('ポイント（自動）');
+  if (sh) {
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 5).clearContent();
+    if (rows.length) sh.getRange(2, 1, rows.length, 5).setValues(rows);
+  }
+  const total = {};
+  rows.forEach((r) => { total[r[1]] = (total[r[1]] || 0) + r[3]; });
+  return total;
+}
+// スプシのメニューから手動で再計算する
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('FNV').addItem('ポイントを再計算', 'recalcFromMenu').addToUi();
+}
+function recalcFromMenu() {
+  ensureSchema();
+  const members = table('メンバー').rows.filter((r) => r.userId && r['氏名']);
+  recalcPoints(members, table('出欠').rows);
 }
 
 function toNews(r) {

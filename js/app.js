@@ -499,17 +499,21 @@
           <div class="eng-who"><b>${esc(m.name)}</b><small>${esc(m.rank)}${m.joinedAt ? '・' + esc(m.joinedAt) + '入会' : ''}</small></div>
           <div class="eng-pt"><b class="num">${Number(m.points || 0)}</b><small>pt</small></div>
         </div>
+        ${m.candidate ? `<p class="cand">「${esc(m.candidate)}」へのランクアップ候補です</p>` : ''}
         <div class="counts five">
           ${stat(m.yes, '参加')}${stat(m.maybe, '未定')}${stat(m.no, '不参加')}${stat(m.none, '未回答', m.none > 0)}${stat(m.invites, '紹介')}
         </div>
-        <p class="sub">${m.leadDays == null ? 'まだ回答はありません' : `回答は平均で締切の <b>${m.leadDays}日前</b>`}${m.lastYes ? `　最後の参加 ${md(m.lastYes)}` : ''}</p>
+        <p class="sub">${m.leadDays == null ? 'まだ回答はありません' : `回答は平均で締切の <b>${m.leadDays}日前</b>`}${m.lastYes ? `　最後の参加 ${md(m.lastYes)}` : ''}<br>ポイント内訳：自動 ${Number(m.autoPoints || 0)}／手入力 ${Number(m.manualPoints || 0)}</p>
       </article>`).join('') : '<section class="empty">まだメンバーがいません。</section>'}
       <section class="block soft">
         <div class="eyebrow">NOTE</div>
         <ul class="ways">
           <li>数字は、登録してから締切が来たイベントだけで数えています</li>
           <li>「参加」は出欠の回答です。当日来たかどうかは、チェックイン機能を入れると分かるようになります</li>
-          <li>ポイントはスプレッドシートの「ポイント記録」シートに、日付・氏名・内容・ポイントを書くと合計されます</li>
+          <li>ポイントは「自動」と「手入力」の合計です。自動分は、この画面を開くたびにスプレッドシートの「ポイント（自動）」シートへ書き出されます</li>
+          <li>何に何点つけるかは「ポイントルール」シートで変えられます（0にするとそのルールは止まります）。変えると過去の分も新しい点数で計算し直します</li>
+          <li>担当チームや無断欠席などは「ポイント記録」シートに、日付・氏名・内容・ポイントを書いてください</li>
+          <li>ランクは自動では変わりません。候補を見て、メンバーシートの「ランク」を変えてください</li>
         </ul>
       </section>
     </main>`;

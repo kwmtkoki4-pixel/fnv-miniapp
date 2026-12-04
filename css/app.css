@@ -332,3 +332,4 @@ button.tile.accent{color:#fff}
 .eng-pt .num{font-size:26px;color:var(--ember-d)}
 .eng-pt small{font-size:11px;color:var(--sub);margin-left:2px}
 .counts.five{grid-template-columns:repeat(5,1fr)}
+.cand{margin:0;background:#fff6dc;color:var(--gold-d);font-size:12px;font-weight:700;border-radius:6px;padding:6px 10px}
