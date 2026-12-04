@@ -89,7 +89,14 @@
           return Object.assign({ report: '', photos: [] }, e, L, { published: e.published !== false, none: all.map((m) => m.name).filter((n) => answered.indexOf(n) < 0) });
         }).concat(state.archive.map((e) => Object.assign({ yes: [], maybe: [], no: [], none: [], published: true, deadline: '', note: '', start: '' }, e)))
           .sort((a, b) => a.date.localeCompare(b.date)),
-        news: state.news.slice()
+        news: state.news.slice(),
+        members: all.map((m, i) => {
+          const f = [[3, 0, 0, 0, 4.5, 12], [2, 1, 0, 0, 3, 6], [2, 0, 1, 0, 1.5, 3], [1, 1, 0, 1, 0.5, 0], [0, 0, 1, 1, 0, 0]][i] || [0, 0, 0, 0, null, 0];
+          const mine = state.answers;
+          return { name: m.name, photoUrl: m.photoUrl, rank: m.rank, joinedAt: m.joinedAt, events: 3,
+            yes: f[0] + (m.id === 'me' ? Object.values(mine).filter((v) => v === 'yes').length : 0), maybe: f[1], no: f[2], none: f[3],
+            leadDays: f[4], lastYes: f[0] ? ymd(add(-20)) : '', invites: m.inviteCount || 0, points: f[5] };
+        })
       };
     }
     function payload() {

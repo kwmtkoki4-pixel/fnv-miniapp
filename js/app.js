@@ -393,6 +393,7 @@
       </article>`).join('') : '<section class="empty">直近のイベントはありません。</section>'}
       ${older.length ? `<details class="who"><summary><span>それより前のイベント</span><b>${older.length}</b></summary>
         <ul class="adm-list">${older.map((ev) => `<li><a href="#admin/${encodeURIComponent(ev.eventId)}"><span class="num">${ev.date.replace(/-/g, '.')}</span>${esc(ev.title)}</a></li>`).join('')}</ul></details>` : ''}
+      <a href="#admin/members" class="arch-link"><span><span class="eyebrow">ENGAGEMENT</span><b>メンバーの関わり</b><small>参加回数・回答の早さ・紹介・ポイント</small></span><span aria-hidden="true">→</span></a>
       <section class="block">
         <div class="eyebrow">PROGRESS</div>
         <h2>祭りの進捗の投稿</h2>
@@ -479,6 +480,41 @@
     });
   }
 
+  // ---------- 運営: メンバーの関わり ----------
+  const SORTS = { points: 'ポイント', yes: '参加の回答', invites: '紹介人数', none: '未回答', lead: '回答の早さ', rank: 'ランク' };
+  function viewAdminMembers() {
+    const list = ((S.admin && S.admin.members) || []).slice();
+    const k = ui.msort || 'points';
+    const val = (m) => k === 'lead' ? (m.leadDays == null ? -99 : m.leadDays) : k === 'rank' ? rankLv(m.rank) : Number(m[k] || 0);
+    list.sort((a, b) => val(b) - val(a) || rankLv(b.rank) - rankLv(a.rank));
+    const stat = (n, l, warn) => `<div${warn ? ' class="warn"' : ''}><b class="num">${n}</b><small>${l}</small></div>`;
+    return `${demoBar()}
+    <header class="pagehead"><a href="#admin" class="back">← 運営へ戻る</a><span class="eyebrow">ENGAGEMENT</span><h1>メンバーの関わり</h1><p>運営だけに表示されています。ランク見直しの材料にしてください。</p></header>
+    <main class="main">
+      <label class="field"><span>並び替え</span><select id="msort">${Object.keys(SORTS).map((x) => `<option value="${x}"${x === k ? ' selected' : ''}>${SORTS[x]}の多い順</option>`).join('')}</select></label>
+      ${list.length ? list.map((m) => `
+      <article class="eng">
+        <div class="eng-head">
+          <span class="frame r${rankLv(m.rank)}">${avatar(m, 'eng-ph')}</span>
+          <div class="eng-who"><b>${esc(m.name)}</b><small>${esc(m.rank)}${m.joinedAt ? '・' + esc(m.joinedAt) + '入会' : ''}</small></div>
+          <div class="eng-pt"><b class="num">${Number(m.points || 0)}</b><small>pt</small></div>
+        </div>
+        <div class="counts five">
+          ${stat(m.yes, '参加')}${stat(m.maybe, '未定')}${stat(m.no, '不参加')}${stat(m.none, '未回答', m.none > 0)}${stat(m.invites, '紹介')}
+        </div>
+        <p class="sub">${m.leadDays == null ? 'まだ回答はありません' : `回答は平均で締切の <b>${m.leadDays}日前</b>`}${m.lastYes ? `　最後の参加 ${md(m.lastYes)}` : ''}</p>
+      </article>`).join('') : '<section class="empty">まだメンバーがいません。</section>'}
+      <section class="block soft">
+        <div class="eyebrow">NOTE</div>
+        <ul class="ways">
+          <li>数字は、登録してから締切が来たイベントだけで数えています</li>
+          <li>「参加」は出欠の回答です。当日来たかどうかは、チェックイン機能を入れると分かるようになります</li>
+          <li>ポイントはスプレッドシートの「ポイント記録」シートに、日付・氏名・内容・ポイントを書くと合計されます</li>
+        </ul>
+      </section>
+    </main>`;
+  }
+
   function viewAdminNews(id) {
     const isNew = id === 'new';
     const n = isNew ? { type: '祭りの進捗', date: ymdOf(new Date()), published: true, body: '', image: '' } : ((S.admin && S.admin.news) || []).find((x) => x.id === id);
@@ -551,6 +587,11 @@
   function render() {
     if (!S.me) { $app.innerHTML = viewProfile(true); bindForm(true); return; }
     const r = route();
+    if (r === 'admin/members' && S.me.isAdmin) {
+      $app.innerHTML = viewAdminMembers() + nav('admin');
+      document.getElementById('msort').addEventListener('change', (e) => { ui.msort = e.target.value; render(); });
+      return;
+    }
     if (r.indexOf('admin/news/') === 0 && S.me.isAdmin) {
       $app.innerHTML = viewAdminNews(decodeURIComponent(r.slice(11)));
       if (document.getElementById('nform')) bindNewsForm();

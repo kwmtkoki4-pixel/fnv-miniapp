@@ -318,3 +318,17 @@ button.tile.accent{color:#fff}
 .md-name{margin:0;font-family:var(--head);font-weight:900;font-size:24px}
 .md-org{margin:0;font-size:14px;color:var(--sub)}
 .md-since{margin:0;font-size:12px;color:var(--sub);font-family:var(--num)}
+
+/* 運営: メンバーの関わり */
+.eng{background:#fff;border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.eng .sub{margin:0}
+.eng-head{display:flex;align-items:center;gap:12px}
+.eng-head .frame{padding:3px;margin:0;border-radius:50%}
+.eng-ph{width:48px;height:48px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--lav2);color:var(--night)}
+.eng-who{flex:1;display:flex;flex-direction:column;min-width:0}
+.eng-who b{font-size:16px}
+.eng-who small{font-size:12px;color:var(--sub)}
+.eng-pt{text-align:right}
+.eng-pt .num{font-size:26px;color:var(--ember-d)}
+.eng-pt small{font-size:11px;color:var(--sub);margin-left:2px}
+.counts.five{grid-template-columns:repeat(5,1fr)}

@@ -227,8 +227,46 @@ function payload(userId, ref) {
   if (me.isAdmin) {
     out.admin = adminData(members, att);
     out.admin.news = table('お知らせ').rows.filter((r) => r['ID']).map(toNews).sort((a, b) => b.date.localeCompare(a.date));
+    out.admin.members = memberStats(members, att, inviteCount);
   }
   return out;
+}
+
+// 運営用「メンバーの関わり」: 一人ひとりの出欠の回答状況・紹介人数・ポイント
+function memberStats(members, att, inviteCount) {
+  const today = ymd(new Date());
+  const evs = table('イベント').rows.filter((r) => r['イベントID'] && isTrue(r['公開']))
+    .map((r) => ({ id: String(r['イベントID']), date: ymd(r['開催日']), deadline: ymd(r['回答締切']) }));
+  const pts = {};
+  table('ポイント記録').rows.forEach((r) => {
+    const n = String(r['氏名'] || '').trim();
+    const v = Number(r['ポイント']);
+    if (n && !isNaN(v)) pts[n] = (pts[n] || 0) + v;
+  });
+  return members.map((m) => {
+    const reg = ymd(m['登録日時']).slice(0, 10) || '0000-00-00';
+    // 登録後に締切が来たイベントだけを数える
+    const target = evs.filter((e) => (e.deadline || e.date) >= reg);
+    const mine = {};
+    att.filter((a) => a.userId === m.userId).forEach((a) => { mine[String(a['イベントID'])] = a; });
+    let yes = 0, maybe = 0, no = 0, none = 0, lead = [], last = '';
+    target.forEach((e) => {
+      const a = mine[e.id];
+      const closedNow = (e.deadline || e.date) < today;
+      if (!a) { if (closedNow) none++; return; }
+      if (a['回答'] === '参加') { yes++; if (e.date < today && e.date > last) last = e.date; }
+      else if (a['回答'] === '未定') maybe++;
+      else no++;
+      const at = ymd(a['回答日時']).slice(0, 10);
+      if (e.deadline && at) lead.push((new Date(e.deadline) - new Date(at)) / 86400000);
+    });
+    return {
+      name: m['氏名'], photoUrl: m['写真URL'], rank: RANKS.indexOf(m['ランク']) >= 0 ? m['ランク'] : 'ルーキー',
+      joinedAt: String(m['入会年月'] || ''), events: target.length, yes, maybe, no, none, lastYes: last,
+      leadDays: lead.length ? Math.round(lead.reduce((x, y) => x + y, 0) / lead.length * 10) / 10 : null,
+      invites: inviteCount[m['氏名']] || 0, points: pts[m['氏名']] || 0
+    };
+  });
 }
 
 function toNews(r) {
