@@ -18,6 +18,7 @@ const SHEETS = {
   'お知らせ': ['ID', '日付', '種類', 'タイトル', '本文', '画像URL', '公開'],
   '出欠': ['イベントID', 'userId', '氏名', '回答', '回答日時'],
   'ポイント記録': ['日付', '氏名', '内容', 'ポイント', 'メモ'],
+  'ロードマップ': ['時期', '内容', '状態'],
   'ポイントルール': ['ルールID', '内容', 'ポイント', '付け方', '説明'],
   'ポイント（自動）': ['日付', '氏名', '内容', 'ポイント', '根拠'],
   '設定': ['項目', '値', '説明']
@@ -63,7 +64,20 @@ function doGet() {
 }
 
 // 新しい版で増えたシートや列を、setup をやり直さなくても自動で足す
-const SCHEMA_VER = 'v3';
+const SCHEMA_VER = 'v4';
+const DEFAULT_ROADMAP = [
+  ['2026年12月', '祭りの方向性を決める', '進行中'],
+  ['2027年1〜3月', '企画・会場・協賛を固める', '予定'],
+  ['2027年4〜6月', '担当チームで準備を進める', '予定'],
+  ['2027年7〜8月', '告知と最終準備', '予定'],
+  ['2027年9月', '第1弾の祭りを開催', '予定']
+];
+const PUBLIC_SETTINGS = [
+  ['Instagram', '', '祭りページに表示するリンク（空欄なら表示しない）'],
+  ['X', '', '同上'],
+  ['ポッドキャスト', '', '同上'],
+  ['LP', '', '同上（FNVとは）']
+];
 // ポイントルールの初期値。点数はシート「ポイントルール」で変えられる（0にするとそのルールは止まる）
 const DEFAULT_RULES = [
   ['answer_ontime', '締切までに出欠を回答', 1, '自動', 'イベントごとに1回'],
@@ -91,12 +105,22 @@ function ensureSchema() {
   });
   const rs = ss.getSheetByName('ポイントルール');
   if (rs.getLastRow() < 2) rs.getRange(2, 1, DEFAULT_RULES.length, 5).setValues(DEFAULT_RULES);
+  const rm = ss.getSheetByName('ロードマップ');
+  if (rm.getLastRow() < 2) {
+    rm.getRange(2, 1, DEFAULT_ROADMAP.length, 3).setValues(DEFAULT_ROADMAP);
+    rm.getRange('C2:C50').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['済み', '進行中', '予定'], true).build());
+  }
+  const st = ss.getSheetByName('設定');
+  const have = st.getRange(1, 1, Math.max(st.getLastRow(), 1), 1).getValues().map((r) => r[0]);
+  PUBLIC_SETTINGS.filter((r) => have.indexOf(r[0]) < 0).forEach((r) => st.appendRow(r));
   cache.put('schema', SCHEMA_VER, 21600);
 }
 
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
+    // 祭りページ（ログイン不要・誰でも見られる）。個人情報は返さない
+    if (req.action === 'publicFestival') { ensureSchema(); return json(publicFestival()); }
     const userId = verifyIdToken(req.idToken);
     ensureSchema();
     const lock = LockService.getScriptLock();
@@ -147,6 +171,25 @@ function verifyIdToken(idToken) {
   }
   cache.put(key, body.sub, 600);
   return body.sub;
+}
+
+function publicFestival() {
+  const news = table('お知らせ').rows
+    .filter((r) => r['ID'] && isTrue(r['公開']))
+    .map(toNews)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 20)
+    .map((n) => ({ date: n.date, type: n.type, title: n.title, body: n.body, image: n.image }));
+  const roadmap = table('ロードマップ').rows
+    .filter((r) => String(r['内容'] || '').trim())
+    .map((r) => ({ when: String(r['時期'] || ''), what: String(r['内容']), state: String(r['状態'] || '予定') }));
+  const links = {};
+  ['Instagram', 'X', 'ポッドキャスト', 'LP'].forEach((k) => {
+    const v = String(setting(k) || '').trim();
+    if (/^https:\/\//.test(v)) links[k] = v;
+  });
+  const members = table('メンバー').rows.filter((r) => r.userId && r['氏名']).length;
+  return { news, roadmap, links, members };
 }
 
 function setting(name) {

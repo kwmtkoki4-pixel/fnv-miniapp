@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>祭りプロジェクト | FNV</title>
+<meta name="description" content="Fukuoka New Vintage が2027年9月に天神でつくる、第1弾の祭りの進み具合をお知らせします。">
+<meta name="theme-color" content="#13122a">
+<link rel="icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=20261208a">
+<style>
+#fest{max-width:480px;margin:0 auto;background:var(--day);min-height:100vh;padding-bottom:calc(32px + var(--safe-b))}
+.f-hero{position:relative;color:var(--day);background:var(--night);overflow:hidden}
+.f-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(19,18,42,.35),rgba(19,18,42,.96) 75%)}
+.f-hero .hero-in{position:relative;z-index:1}
+[hidden]{display:none !important}
+.f-hero .hero-in{padding:22px 20px 34px;gap:18px}
+.f-hero h1{margin:0;font-family:var(--head);font-weight:900;font-size:30px;line-height:1.35}
+.f-hero p{margin:0;font-size:13px;color:var(--lav);line-height:1.8}
+.count{display:flex;align-items:flex-end;gap:10px}
+.count .num{font-size:56px;color:var(--gold)}
+.count small{font-size:12px;color:var(--lav);padding-bottom:6px}
+.sec{display:flex;flex-direction:column;gap:12px}
+.sec>h2{margin:0;font-family:var(--head);font-weight:900;font-size:22px}
+.sec>.eyebrow{color:var(--sub)}
+.idea{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.idea li{background:#fff;border-radius:8px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.idea b{display:block;font-size:15px}
+.idea small{font-size:12px;color:var(--sub);line-height:1.7}
+.idea .ic{font-family:var(--num);font-weight:800;font-size:20px;color:var(--ember-d);min-width:26px}
+.road{list-style:none;margin:0;padding:0 0 0 6px;display:flex;flex-direction:column}
+.road li{position:relative;padding:0 0 18px 26px;border-left:2px solid var(--line)}
+.road li:last-child{border-left-color:transparent;padding-bottom:0}
+.road li::before{content:"";position:absolute;left:-8px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--lav)}
+.road li.done::before{background:var(--lav);border-color:var(--lav)}
+.road li.now::before{background:var(--ember-d);border-color:var(--ember-d);box-shadow:0 0 0 5px rgba(194,71,28,.18)}
+.road small{display:block;font-size:12px;color:var(--sub);font-family:var(--num)}
+.road b{font-size:15px}
+.road .tag{margin-left:8px;font-size:10px;font-weight:700;background:var(--ember-d);color:#fff;padding:2px 8px;border-radius:999px;vertical-align:2px}
+.road li.done b{color:var(--sub)}
+.nw{background:#fff;border-radius:8px;overflow:hidden}
+.nw summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.nw summary::-webkit-details-marker{display:none}
+.nw summary small{font-size:11px;color:var(--ember-d);font-weight:700}
+.nw summary b{font-size:15px;line-height:1.5}
+.nw summary span{font-size:12px;color:var(--sub)}
+.nw[open] summary span{display:none}
+.nw .nw-body{padding:0 16px 16px;font-size:14px;line-height:1.8}
+.nw img{width:100%;border-radius:6px;margin-bottom:10px}
+.join{background:var(--night);color:var(--day);border-radius:8px;padding:22px 18px;display:flex;flex-direction:column;gap:12px}
+.join h2{margin:0;font-family:var(--head);font-weight:900;font-size:21px}
+.join p{margin:0;font-size:13px;color:var(--lav);line-height:1.8}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.links a{background:#fff;border-radius:8px;padding:14px;font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.links a::after{content:"→";color:var(--ember-d)}
+.foot{text-align:center;font-size:11px;color:var(--sub);padding:8px 0 0}
+.skel{background:#fff;border-radius:8px;padding:18px;color:var(--sub);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div id="fest">
+  <header class="f-hero">
+    <img src="assets/hero.jpg" alt="" class="hero-bg">
+    <div class="hero-in">
+      <div class="brand"><img src="assets/icon.png" alt="" width="36" height="36"><span>FUKUOKA NEW VINTAGE</span></div>
+      <span class="eyebrow gold">MATSURI PROJECT</span>
+      <h1>100年続く祭りを、<br>いま、ここから。</h1>
+      <div class="count"><span class="num" id="days">—</span><small>日後、第1弾の祭り<br>2027年9月・天神</small></div>
+      <p>FNVのメンバーがゼロからつくっている祭りの、いまをお知らせするページです。</p>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="sec">
+      <span class="eyebrow">IDEA</span>
+      <h2>どんな祭り？</h2>
+      <ul class="idea">
+        <li><span class="ic">01</span><span><b>2027年9月、天神で開催</b><small>会場は天神中央公園を予定しています（調整中）。</small></span></li>
+        <li><span class="ic">02</span><span><b>目玉は、天神の夜空のドローンショー</b><small>演出や機数は、これからメンバーで決めていきます。</small></span></li>
+        <li><span class="ic">03</span><span><b>学生から経営者まで、みんなでつくる</b><small>企画も運営も、FNVのメンバーが担当チームに分かれて進めます。</small></span></li>
+      </ul>
+    </section>
+
+    <section class="sec">
+      <span class="eyebrow">ROADMAP</span>
+      <h2>いま、ここまで来ています</h2>
+      <ol class="road" id="road"><li class="skel">読み込み中…</li></ol>
+    </section>
+
+    <section class="sec">
+      <span class="eyebrow">PROGRESS</span>
+      <h2>最新の進捗</h2>
+      <div id="news" class="sec"><p class="skel">読み込み中…</p></div>
+    </section>
+
+    <section class="join">
+      <span class="eyebrow gold">JOIN</span>
+      <h2>この祭り、一緒につくりませんか</h2>
+      <p id="joinText">まずは交流会で、どんな人がいるのか見に来てください。会員でなくても、1人でも参加できます。</p>
+      <a class="btn primary wide" id="apply" href="#">交流会に申し込む</a>
+    </section>
+
+    <section class="sec" id="linksSec" hidden>
+      <span class="eyebrow">FOLLOW</span>
+      <h2>発信も見てください</h2>
+      <div class="links" id="links"></div>
+    </section>
+
+    <p class="foot">© Fukuoka New Vintage</p>
+  </main>
+</div>
+
+<script src="js/config.js?v=20261208a"></script>
+<script>
+(function () {
+  const C = window.FNV_CONFIG;
+  const demo = !C.API_URL || new URLSearchParams(location.search).get('demo') === '1';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (id) => document.getElementById(id);
+
+  const [y, m, d] = C.FESTIVAL_DATE.split('-').map(Number);
+  const t = new Date(); const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  $('days').textContent = Math.max(Math.round((new Date(y, m - 1, d) - today) / 86400000), 0);
+  // 公式LINEのトークに「交流会に申し込む」を入れた状態で開く（リッチメニューと同じ動き）
+  $('apply').href = 'https://line.me/R/oaMessage/' + encodeURIComponent(C.OA_ID) + '/?' + encodeURIComponent('交流会に申し込む');
+
+  const DEMO = {
+    members: 12,
+    roadmap: [
+      { when: '2026年12月', what: '祭りの方向性を決める', state: '進行中' },
+      { when: '2027年1〜3月', what: '企画・会場・協賛を固める', state: '予定' },
+      { when: '2027年4〜6月', what: '担当チームで準備を進める', state: '予定' },
+      { when: '2027年7〜8月', what: '告知と最終準備', state: '予定' },
+      { when: '2027年9月', what: '第1弾の祭りを開催', state: '予定' }
+    ],
+    news: [
+      { date: '2026-12-02', type: '祭りの進捗', title: '祭りの名前が「Fukuoka New Vintage」に決まりました', body: '定例会で話し合い、祭りの名前が決まりました。\n100年後に「古き良き」と言われる祭りを、いまからつくります。', image: '' },
+      { date: '2026-11-21', type: '祭りの進捗', title: 'ドローンショーのシミュレーションを作りました', body: '天神の上空で、どのくらいの機数でどんな絵が描けるかを試せるシミュレーターができました。', image: '' }
+    ],
+    links: {}
+  };
+
+  function render(D) {
+    $('road').innerHTML = D.roadmap.length ? D.roadmap.map((r) => {
+      const cls = r.state === '済み' ? 'done' : r.state === '進行中' ? 'now' : '';
+      return `<li class="${cls}"><small>${esc(r.when)}</small><b>${esc(r.what)}</b>${cls === 'now' ? '<span class="tag">いまここ</span>' : ''}</li>`;
+    }).join('') : '<li class="skel">準備中です</li>';
+    $('news').innerHTML = D.news.length ? D.news.map((n, i) => `
+      <details class="nw"${i === 0 ? ' open' : ''}>
+        <summary><small>${esc(n.date.replace(/-/g, '.'))}・${esc(n.type)}</small><b>${esc(n.title)}</b><span>${esc(n.body.slice(0, 50))}${n.body.length > 50 ? '…' : ''}</span></summary>
+        <div class="nw-body">${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}${esc(n.body).replace(/\n/g, '<br>')}</div>
+      </details>`).join('') : '<p class="skel">進捗はここでお知らせします。</p>';
+    if (D.members) $('joinText').textContent = `いま${D.members}名のメンバーが動いています。まずは交流会で、どんな人がいるのか見に来てください。会員でなくても、1人でも参加できます。`;
+    const L = D.links || {};
+    const names = { LP: 'FNVとは', Instagram: 'Instagram', X: 'X', 'ポッドキャスト': 'ポッドキャスト' };
+    const keys = Object.keys(names).filter((k) => L[k]);
+    if (keys.length) {
+      $('links').innerHTML = keys.map((k) => `<a href="${esc(L[k])}" target="_blank" rel="noopener">${names[k]}</a>`).join('');
+      $('linksSec').hidden = false;
+    }
+  }
+
+  async function load() {
+    if (demo) return render(DEMO);
+    try {
+      const res = await fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'publicFestival' }) });
+      const j = await res.json();
+      if (j.error) throw new Error(j.error);
+      render(Object.assign({ news: [], roadmap: [], links: {}, members: 0 }, j));
+    } catch (e) {
+      $('road').innerHTML = '<li class="skel">読み込めませんでした。時間をおいて開き直してください。</li>';
+      $('news').innerHTML = '';
+    }
+  }
+  load();
+})();
+</script>
+</body>
+</html>
