@@ -57,6 +57,16 @@
 .links a{background:#fff;border-radius:8px;padding:14px;font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center}
 .links a::after{content:"→";color:var(--ember-d)}
 .foot{text-align:center;font-size:11px;color:var(--sub);padding:8px 0 0}
+.act{background:#fff;border-radius:8px;padding:14px 0;display:flex;flex-direction:column;gap:10px}
+.act-h{padding:0 16px;display:flex;flex-direction:column;gap:2px}
+.act-h small{font-size:11px;color:var(--ember-d);font-weight:700}
+.act-h b{font-size:15px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:0 16px;scroll-snap-type:x mandatory}
+.strip button{border:0;padding:0;background:none;flex-shrink:0;scroll-snap-align:start;cursor:zoom-in}
+.strip img{height:170px;width:auto;max-width:none;border-radius:6px;display:block}
+.zoom{position:fixed;inset:0;z-index:50;background:rgba(10,9,20,.92);display:flex;align-items:center;justify-content:center;padding:16px}
+.zoom img{max-width:100%;max-height:90vh;border-radius:6px}
+.zoom button{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px}
 .skel{background:#fff;border-radius:8px;padding:18px;color:var(--sub);font-size:13px;text-align:center}
 </style>
 </head>
@@ -82,6 +92,12 @@
         <li><span class="ic">02</span><span><b>目玉は、天神の夜空のドローンショー</b><small>演出や機数は、これからメンバーで決めていきます。</small></span></li>
         <li><span class="ic">03</span><span><b>学生から経営者まで、みんなでつくる</b><small>企画も運営も、FNVのメンバーが担当チームに分かれて進めます。</small></span></li>
       </ul>
+    </section>
+
+    <section class="sec" id="actSec" hidden>
+      <span class="eyebrow">ACTIVITY</span>
+      <h2>活動の様子</h2>
+      <div id="acts" class="sec"></div>
     </section>
 
     <section class="sec">
@@ -140,7 +156,11 @@
       { date: '2026-12-02', type: '祭りの進捗', title: '祭りの名前が「Fukuoka New Vintage」に決まりました', body: '定例会で話し合い、祭りの名前が決まりました。\n100年後に「古き良き」と言われる祭りを、いまからつくります。', image: '' },
       { date: '2026-11-21', type: '祭りの進捗', title: 'ドローンショーのシミュレーションを作りました', body: '天神の上空で、どのくらいの機数でどんな絵が描けるかを試せるシミュレーターができました。', image: '' }
     ],
-    links: {}
+    links: {},
+    activities: [
+      { date: '2026-11-26', title: '定例会', type: '定例会', photos: ['assets/hero.jpg', 'assets/hero.jpg', 'assets/hero.jpg'] },
+      { date: '2026-10-08', title: '初回顔合わせ', type: '交流会', photos: ['assets/hero.jpg', 'assets/hero.jpg'] }
+    ]
   };
 
   function render(D) {
@@ -153,6 +173,15 @@
         <summary><small>${esc(n.date.replace(/-/g, '.'))}・${esc(n.type)}</small><b>${esc(n.title)}</b><span>${esc(n.body.slice(0, 50))}${n.body.length > 50 ? '…' : ''}</span></summary>
         <div class="nw-body">${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}${esc(n.body).replace(/\n/g, '<br>')}</div>
       </details>`).join('') : '<p class="skel">進捗はここでお知らせします。</p>';
+    const A = D.activities || [];
+    if (A.length) {
+      $('acts').innerHTML = A.map((a) => `
+        <article class="act">
+          <div class="act-h"><small>${esc(a.date.replace(/-/g, '.'))}${a.type ? '・' + esc(a.type) : ''}</small><b>${esc(a.title)}</b></div>
+          <div class="strip">${a.photos.map((u) => `<button type="button" data-zoom="${esc(u)}" aria-label="写真を大きく見る"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>
+        </article>`).join('');
+      $('actSec').hidden = false;
+    }
     if (D.members) $('joinText').textContent = `いま${D.members}名のメンバーが動いています。まずは交流会で、どんな人がいるのか見に来てください。会員でなくても、1人でも参加できます。`;
     const L = D.links || {};
     const names = { LP: 'FNVとは', Instagram: 'Instagram', X: 'X', 'ポッドキャスト': 'ポッドキャスト' };
@@ -169,12 +198,22 @@
       const res = await fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'publicFestival' }) });
       const j = await res.json();
       if (j.error) throw new Error(j.error);
-      render(Object.assign({ news: [], roadmap: [], links: {}, members: 0 }, j));
+      render(Object.assign({ news: [], roadmap: [], links: {}, members: 0, activities: [] }, j));
     } catch (e) {
       $('road').innerHTML = '<li class="skel">読み込めませんでした。時間をおいて開き直してください。</li>';
       $('news').innerHTML = '';
     }
   }
+  document.addEventListener('click', (e) => {
+    const z = e.target.closest('[data-zoom]');
+    if (z) {
+      const d = document.createElement('div');
+      d.className = 'zoom';
+      d.innerHTML = `<img src="${esc(z.dataset.zoom)}" alt=""><button type="button" aria-label="閉じる">×</button>`;
+      d.addEventListener('click', () => d.remove());
+      document.body.appendChild(d);
+    }
+  });
   load();
 })();
 </script>

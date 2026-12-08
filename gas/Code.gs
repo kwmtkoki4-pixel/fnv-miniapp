@@ -189,7 +189,14 @@ function publicFestival() {
     if (/^https:\/\//.test(v)) links[k] = v;
   });
   const members = table('メンバー').rows.filter((r) => r.userId && r['氏名']).length;
-  return { news, roadmap, links, members };
+  // 活動の様子: 開催済みの公開イベントのうち、写真があるもの（レポート本文や参加者名は出さない）
+  const today = ymd(new Date());
+  const activities = table('イベント').rows
+    .filter((r) => r['イベントID'] && isTrue(r['公開']) && ymd(r['開催日']) < today && splitUrls(r['写真URL']).length)
+    .sort((a, b) => ymd(b['開催日']).localeCompare(ymd(a['開催日'])))
+    .slice(0, 10)
+    .map((r) => ({ date: ymd(r['開催日']), title: String(r['タイトル'] || ''), type: String(r['種類'] || ''), photos: splitUrls(r['写真URL']) }));
+  return { news, roadmap, links, members, activities };
 }
 
 function setting(name) {
