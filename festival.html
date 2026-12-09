@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=20261208a">
+<link rel="stylesheet" href="css/app.css?v=20261209a">
 <style>
 #fest{max-width:480px;margin:0 auto;background:var(--day);min-height:100vh;padding-bottom:calc(32px + var(--safe-b))}
 .f-hero{position:relative;color:var(--day);background:var(--night);overflow:hidden}
@@ -61,6 +61,8 @@
 .act-h{padding:0 16px;display:flex;flex-direction:column;gap:2px}
 .act-h small{font-size:11px;color:var(--ember-d);font-weight:700}
 .act-h b{font-size:15px}
+.act-p{margin:0;padding:0 16px;font-size:13px;line-height:1.85;color:var(--ink,#13122a)}
+.act-note{margin:-4px 0 0;padding:0 16px;font-size:11px;color:var(--sub)}
 .strip{display:flex;gap:8px;overflow-x:auto;padding:0 16px;scroll-snap-type:x mandatory}
 .strip button{border:0;padding:0;background:none;flex-shrink:0;scroll-snap-align:start;cursor:zoom-in}
 .strip img{height:170px;width:auto;max-width:none;border-radius:6px;display:block}
@@ -129,7 +131,7 @@
   </main>
 </div>
 
-<script src="js/config.js?v=20261208a"></script>
+<script src="js/config.js?v=20261209a"></script>
 <script>
 (function () {
   const C = window.FNV_CONFIG;
@@ -157,11 +159,39 @@
       { date: '2026-11-21', type: '祭りの進捗', title: 'ドローンショーのシミュレーションを作りました', body: '天神の上空で、どのくらいの機数でどんな絵が描けるかを試せるシミュレーターができました。', image: '' }
     ],
     links: {},
-    activities: [
-      { date: '2026-11-26', title: '定例会', type: '定例会', photos: ['assets/hero.jpg', 'assets/hero.jpg', 'assets/hero.jpg'] },
-      { date: '2026-10-08', title: '初回顔合わせ', type: '交流会', photos: ['assets/hero.jpg', 'assets/hero.jpg'] }
-    ]
+    activities: []
   };
+
+  // これまでの活動（固定で表示。運営タブで写真を追加したイベントはこの下に自動で加わる）
+  const P = 'assets/activity/';
+  const ACTIVITIES = [
+    { key: '2026-12-07', label: '2026.12.07（月）', type: 'すり合わせ', title: 'ドローン会社・アクロス福岡とのすり合わせ',
+      text: 'ドローン会社、アクロス福岡、FNVの3者で集まり、実際に飛ばすドローンショーのイメージをすり合わせました。あわせて現地の下見も行い、祭りの実現に向けて一歩前進です。',
+      note: '※写真はシミュレーションによるイメージです', photos: [P + 'drone_1.jpg'] },
+    { key: '2026-11', label: '2026年11月', type: '定例会', title: '第3回 祭りのアイデア出し',
+      text: '一人ひとりが祭りのアイデアを持ち寄って発表しました。オリジナリティあふれる案に、良いところや取り入れられそうなところを全員で意見交換。それぞれの業種や仕事の強みが生きたアイデアが並びました。',
+      photos: [P + 'mtg3_1.jpg', P + 'mtg3_2.jpg'] },
+    { key: '2026-10-2', label: '2026年10月', type: '定例会', title: '第2回 自己紹介と会場予定地の下見',
+      text: '自己紹介スライドの発表からスタート。同じ自己紹介でも構成や見せ方は十人十色で、それぞれが大事にしていることが伝わる時間になりました。その後は会場予定地の天神中央公園へ。翌日のツール・ド・九州に向けてテントが並ぶ中で祭りのイメージを膨らませ、秋の夜空の下、気づけば遅くまで語り合いました。',
+      photos: [] },
+    { key: '2026-10-1', label: '2026年10月', type: '顔合わせ', title: '初回メンバー顔合わせ',
+      text: '初対面の緊張も束の間、お互いの仕事に興味津々。これまで接点の少なかった業界の話に驚きの連続でした。想像以上に辛いメキシコ料理で盛り上がりつつ、後半は扈山さんからコミュニティの全体像を説明。質問や意見が活発に飛び交いました。',
+      photos: [P + 'kaoawase_1.jpg', P + 'kaoawase_2.jpg', P + 'kaoawase_3.jpg'] }
+  ];
+
+  function renderActs(dyn) {
+    const A = ACTIVITIES.concat((dyn || []).map((a) => ({ key: a.date, label: a.date.replace(/-/g, '.'), type: a.type, title: a.title, text: '', photos: a.photos || [] })))
+      .sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
+    if (!A.length) return;
+    $('acts').innerHTML = A.map((a) => `
+        <article class="act">
+          <div class="act-h"><small>${esc(a.label)}${a.type ? '・' + esc(a.type) : ''}</small><b>${esc(a.title)}</b></div>
+          ${a.photos.length ? `<div class="strip">${a.photos.map((u) => `<button type="button" data-zoom="${esc(u)}" aria-label="写真を大きく見る"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+          ${a.note ? `<p class="act-note">${esc(a.note)}</p>` : ''}
+          ${a.text ? `<p class="act-p">${esc(a.text)}</p>` : ''}
+        </article>`).join('');
+    $('actSec').hidden = false;
+  }
 
   function render(D) {
     $('road').innerHTML = D.roadmap.length ? D.roadmap.map((r) => {
@@ -173,15 +203,7 @@
         <summary><small>${esc(n.date.replace(/-/g, '.'))}・${esc(n.type)}</small><b>${esc(n.title)}</b><span>${esc(n.body.slice(0, 50))}${n.body.length > 50 ? '…' : ''}</span></summary>
         <div class="nw-body">${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}${esc(n.body).replace(/\n/g, '<br>')}</div>
       </details>`).join('') : '<p class="skel">進捗はここでお知らせします。</p>';
-    const A = D.activities || [];
-    if (A.length) {
-      $('acts').innerHTML = A.map((a) => `
-        <article class="act">
-          <div class="act-h"><small>${esc(a.date.replace(/-/g, '.'))}${a.type ? '・' + esc(a.type) : ''}</small><b>${esc(a.title)}</b></div>
-          <div class="strip">${a.photos.map((u) => `<button type="button" data-zoom="${esc(u)}" aria-label="写真を大きく見る"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>
-        </article>`).join('');
-      $('actSec').hidden = false;
-    }
+    renderActs(D.activities);
     if (D.members) $('joinText').textContent = `いま${D.members}名のメンバーが動いています。まずは交流会で、どんな人がいるのか見に来てください。会員でなくても、1人でも参加できます。`;
     const L = D.links || {};
     const names = { LP: 'FNVとは', Instagram: 'Instagram', X: 'X', 'ポッドキャスト': 'ポッドキャスト' };
@@ -202,6 +224,7 @@
     } catch (e) {
       $('road').innerHTML = '<li class="skel">読み込めませんでした。時間をおいて開き直してください。</li>';
       $('news').innerHTML = '';
+      renderActs([]);
     }
   }
   document.addEventListener('click', (e) => {
