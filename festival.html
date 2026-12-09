@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=20261209a">
+<link rel="stylesheet" href="css/app.css?v=20261209b">
 <style>
 #fest{max-width:480px;margin:0 auto;background:var(--day);min-height:100vh;padding-bottom:calc(32px + var(--safe-b))}
 .f-hero{position:relative;color:var(--day);background:var(--night);overflow:hidden}
@@ -61,7 +61,7 @@
 .act-h{padding:0 16px;display:flex;flex-direction:column;gap:2px}
 .act-h small{font-size:11px;color:var(--ember-d);font-weight:700}
 .act-h b{font-size:15px}
-.act-p{margin:0;padding:0 16px;font-size:13px;line-height:1.85;color:var(--ink,#13122a)}
+.act-p{margin:0;white-space:normal;padding:0 16px;font-size:13px;line-height:1.85;color:var(--ink,#13122a)}
 .act-note{margin:-4px 0 0;padding:0 16px;font-size:11px;color:var(--sub)}
 .strip{display:flex;gap:8px;overflow-x:auto;padding:0 16px;scroll-snap-type:x mandatory}
 .strip button{border:0;padding:0;background:none;flex-shrink:0;scroll-snap-align:start;cursor:zoom-in}
@@ -131,7 +131,7 @@
   </main>
 </div>
 
-<script src="js/config.js?v=20261209a"></script>
+<script src="js/config.js?v=20261209b"></script>
 <script>
 (function () {
   const C = window.FNV_CONFIG;
@@ -166,17 +166,17 @@
   const P = 'assets/activity/';
   const ACTIVITIES = [
     { key: '2026-12-07', label: '2026.12.07（月）', type: 'すり合わせ', title: 'ドローン会社・アクロス福岡とのすり合わせ',
-      text: 'ドローン会社、アクロス福岡、FNVの3者で集まり、実際に飛ばすドローンショーのイメージをすり合わせました。あわせて現地の下見も行い、祭りの実現に向けて一歩前進です。',
-      note: '※写真はシミュレーションによるイメージです', photos: [P + 'drone_1.jpg'] },
+      text: '祭りの目玉に据えるドローンショーの実現に向けて、ドローンショー会社、アクロス福岡、FNVの3者で打ち合わせを行いました。\nFNVからは、天神の街並みを再現したシミュレーションをもとに、アクロス福岡の上空にドローンを浮かべたときの見え方や演出のイメージを共有。機数や演出の内容、会場との連携について、それぞれの立場から意見を出し合いました。\n打ち合わせの後は現地へ移動し、実際の会場の広さや観覧する位置からの見え方を確認。頭の中のイメージを、実際に形にしていくための大きな一歩になりました。',
+      note: '※写真はシミュレーションによるイメージです', photos: [P + 'drone_2.jpg'] },
     { key: '2026-11', label: '2026年11月', type: '定例会', title: '第3回 祭りのアイデア出し',
-      text: '一人ひとりが祭りのアイデアを持ち寄って発表しました。オリジナリティあふれる案に、良いところや取り入れられそうなところを全員で意見交換。それぞれの業種や仕事の強みが生きたアイデアが並びました。',
+      text: '第1弾となる祭りの中身を、いよいよ具体的に考える回です。「多くの人が足を運びたくなる祭りとは？」という宿題に対して、一人ひとりがアイデアを持ち寄りプレゼンしました。\n冬ならではの体験、食や収穫を軸にした企画、家族連れが一日楽しめる仕掛けなど、案の方向性はさまざま。発表ごとに「ここが面白い」「この部分は取り入れられそう」と全員で掘り下げ、集客や協賛の集め方といった実現面からも意見を交わしました。\nどの案にも、メンバーそれぞれの業種や仕事の強みが自然と表れていて、異業種が集まるFNVならではの議論に。ここで出たアイデアをもとに、祭りの方向性を絞り込んでいきます。',
       photos: [P + 'mtg3_1.jpg', P + 'mtg3_2.jpg'] },
     { key: '2026-10-2', label: '2026年10月', type: '定例会', title: '第2回 自己紹介と会場予定地の下見',
-      text: '自己紹介スライドの発表からスタート。同じ自己紹介でも構成や見せ方は十人十色で、それぞれが大事にしていることが伝わる時間になりました。その後は会場予定地の天神中央公園へ。翌日のツール・ド・九州に向けてテントが並ぶ中で祭りのイメージを膨らませ、秋の夜空の下、気づけば遅くまで語り合いました。',
+      text: 'メンバー同士の理解を深めるため、全員が自己紹介スライドを用意して発表しました。経歴や仕事だけでなく、これまでの歩みや大切にしている価値観まで、構成や見せ方は十人十色。初回の顔合わせでは見えなかった一人ひとりの背景がわかり、お互いの距離がぐっと縮まりました。\n後半は、祭りの会場予定地である天神中央公園へ。ちょうど翌日のツール・ド・九州に向けてテントが立ち並んでおり、大きなイベントで会場がどう使われるのかを目の前で見られる貴重な機会に。実際の広さや人の動きを体感しながら、祭りのイメージを膨らませました。\n最後は秋の夜空の下、それぞれの生い立ちや福岡への想いを語り合い、気づけば遅くまで話が尽きませんでした。',
       photos: [] },
     { key: '2026-10-1', label: '2026年10月', type: '顔合わせ', title: '初回メンバー顔合わせ',
-      text: '初対面の緊張も束の間、お互いの仕事に興味津々。これまで接点の少なかった業界の話に驚きの連続でした。想像以上に辛いメキシコ料理で盛り上がりつつ、後半は扈山さんからコミュニティの全体像を説明。質問や意見が活発に飛び交いました。',
-      photos: [P + 'kaoawase_1.jpg', P + 'kaoawase_2.jpg', P + 'kaoawase_3.jpg'] }
+      text: 'FNVのメンバーが初めて一堂に会した顔合わせ。会場はメキシコ料理店で、初対面の緊張をほぐすところからのスタートでした。\n自己紹介が始まると、お互いの仕事への質問が止まらない状態に。普段の仕事ではまず接点のない業界や、ニッチな分野で事業をしているメンバーの話に、あちこちで驚きの声が上がりました。想像以上に辛い料理も会話のきっかけになり、場は一気に和やかに。\n後半は扈山さんから、FNVが目指すもの、第1弾として祭りをつくること、そこに向けた進め方など、コミュニティの全体像を説明。質問や意見が次々と飛び交い、これから一緒に何をつくっていくのかを全員で共有する時間になりました。',
+      photos: [P + 'kaoawase_2.jpg', P + 'kaoawase_3.jpg'] }
   ];
 
   function renderActs(dyn) {
@@ -188,7 +188,7 @@
           <div class="act-h"><small>${esc(a.label)}${a.type ? '・' + esc(a.type) : ''}</small><b>${esc(a.title)}</b></div>
           ${a.photos.length ? `<div class="strip">${a.photos.map((u) => `<button type="button" data-zoom="${esc(u)}" aria-label="写真を大きく見る"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
           ${a.note ? `<p class="act-note">${esc(a.note)}</p>` : ''}
-          ${a.text ? `<p class="act-p">${esc(a.text)}</p>` : ''}
+          ${a.text ? a.text.split('\n').map((t) => `<p class="act-p">${esc(t)}</p>`).join('') : ''}
         </article>`).join('');
     $('actSec').hidden = false;
   }
