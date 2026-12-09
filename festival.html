@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=20261209b">
+<link rel="stylesheet" href="css/app.css?v=20261209c">
 <style>
 #fest{max-width:480px;margin:0 auto;background:var(--day);min-height:100vh;padding-bottom:calc(32px + var(--safe-b))}
 .f-hero{position:relative;color:var(--day);background:var(--night);overflow:hidden}
@@ -69,6 +69,12 @@
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(10,9,20,.92);display:flex;align-items:center;justify-content:center;padding:16px}
 .zoom img{max-width:100%;max-height:90vh;border-radius:6px}
 .zoom button{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px}
+.jump{display:flex;flex-wrap:wrap;gap:6px}
+.jump a{font-size:11.5px;font-weight:700;color:var(--day);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 10px;background:rgba(255,255,255,.08)}
+.jump a:first-child{background:var(--gold,#f4c24f);color:#13122a;border-color:transparent}
+.hl{color:var(--gold,#f4c24f)}
+.lead{margin:0;font-size:13px;color:var(--sub);line-height:1.8}
+html{scroll-behavior:smooth}
 .skel{background:#fff;border-radius:8px;padding:18px;color:var(--sub);font-size:13px;text-align:center}
 </style>
 </head>
@@ -81,12 +87,20 @@
       <span class="eyebrow gold">MATSURI PROJECT</span>
       <h1>100年続く祭りを、<br>いま、ここから。</h1>
       <div class="count"><span class="num" id="days">—</span><small>日後、第1弾の祭り<br>2027年9月・天神</small></div>
-      <p>FNVのメンバーがゼロからつくっている祭りの、いまをお知らせするページです。</p>
+      <p>FNVのメンバーがゼロから祭りをつくっていく、その<b class="hl">活動報告</b>のページです。</p>
+      <nav class="jump"><a href="#actSec">活動報告</a><a href="#ideaSec">どんな祭り？</a><a href="#roadSec">ロードマップ</a><a href="#joinSec">交流会</a></nav>
     </div>
   </header>
 
   <main class="main">
-    <section class="sec">
+    <section class="sec" id="actSec" hidden>
+      <span class="eyebrow">ACTIVITY</span>
+      <h2>活動報告</h2>
+      <p class="lead">メンバーが集まって、何を話し、何が決まったのか。新しい順にお届けします。</p>
+      <div id="acts" class="sec"></div>
+    </section>
+
+    <section class="sec" id="ideaSec">
       <span class="eyebrow">IDEA</span>
       <h2>どんな祭り？</h2>
       <ul class="idea">
@@ -96,13 +110,7 @@
       </ul>
     </section>
 
-    <section class="sec" id="actSec" hidden>
-      <span class="eyebrow">ACTIVITY</span>
-      <h2>活動の様子</h2>
-      <div id="acts" class="sec"></div>
-    </section>
-
-    <section class="sec">
+    <section class="sec" id="roadSec">
       <span class="eyebrow">ROADMAP</span>
       <h2>いま、ここまで来ています</h2>
       <ol class="road" id="road"><li class="skel">読み込み中…</li></ol>
@@ -114,7 +122,7 @@
       <div id="news" class="sec"><p class="skel">読み込み中…</p></div>
     </section>
 
-    <section class="join">
+    <section class="join" id="joinSec">
       <span class="eyebrow gold">JOIN</span>
       <h2>この祭り、一緒につくりませんか</h2>
       <p id="joinText">まずは交流会で、どんな人がいるのか見に来てください。会員でなくても、1人でも参加できます。</p>
@@ -131,7 +139,7 @@
   </main>
 </div>
 
-<script src="js/config.js?v=20261209b"></script>
+<script src="js/config.js?v=20261209c"></script>
 <script>
 (function () {
   const C = window.FNV_CONFIG;
@@ -169,7 +177,7 @@
       text: '祭りの目玉に据えるドローンショーの実現に向けて、ドローンショー会社、アクロス福岡、FNVの3者で打ち合わせを行いました。\nFNVからは、天神の街並みを再現したシミュレーションをもとに、アクロス福岡の上空にドローンを浮かべたときの見え方や演出のイメージを共有。機数や演出の内容、会場との連携について、それぞれの立場から意見を出し合いました。\n打ち合わせの後は現地へ移動し、実際の会場の広さや観覧する位置からの見え方を確認。頭の中のイメージを、実際に形にしていくための大きな一歩になりました。',
       note: '※写真はシミュレーションによるイメージです', photos: [P + 'drone_2.jpg'] },
     { key: '2026-11', label: '2026年11月', type: '定例会', title: '第3回 祭りのアイデア出し',
-      text: '第1弾となる祭りの中身を、いよいよ具体的に考える回です。「多くの人が足を運びたくなる祭りとは？」という宿題に対して、一人ひとりがアイデアを持ち寄りプレゼンしました。\n冬ならではの体験、食や収穫を軸にした企画、家族連れが一日楽しめる仕掛けなど、案の方向性はさまざま。発表ごとに「ここが面白い」「この部分は取り入れられそう」と全員で掘り下げ、集客や協賛の集め方といった実現面からも意見を交わしました。\nどの案にも、メンバーそれぞれの業種や仕事の強みが自然と表れていて、異業種が集まるFNVならではの議論に。ここで出たアイデアをもとに、祭りの方向性を絞り込んでいきます。',
+      text: '第1弾となる祭りの中身を、いよいよ具体的に考える回です。「多くの人が足を運びたくなる祭りとは？」という宿題に対して、一人ひとりがアイデアを持ち寄りプレゼンしました。\n食や収穫、世界の文化を題材にしたものなど、案の方向性はさまざま。発表ごとに「ここが面白い」「この部分は取り入れられそう」と全員で掘り下げ、集客や協賛の集め方といった実現面からも意見を交わしました。\nどの案にも、メンバーそれぞれの業種や仕事の強みが自然と表れていて、異業種が集まるFNVならではの議論に。ここで出たアイデアをもとに、祭りの方向性を絞り込んでいきます。',
       photos: [P + 'mtg3_1.jpg', P + 'mtg3_2.jpg'] },
     { key: '2026-10-2', label: '2026年10月', type: '定例会', title: '第2回 自己紹介と会場予定地の下見',
       text: 'メンバー同士の理解を深めるため、全員が自己紹介スライドを用意して発表しました。経歴や仕事だけでなく、これまでの歩みや大切にしている価値観まで、構成や見せ方は十人十色。初回の顔合わせでは見えなかった一人ひとりの背景がわかり、お互いの距離がぐっと縮まりました。\n後半は、祭りの会場予定地である天神中央公園へ。ちょうど翌日のツール・ド・九州に向けてテントが立ち並んでおり、大きなイベントで会場がどう使われるのかを目の前で見られる貴重な機会に。実際の広さや人の動きを体感しながら、祭りのイメージを膨らませました。\n最後は秋の夜空の下、それぞれの生い立ちや福岡への想いを語り合い、気づけば遅くまで話が尽きませんでした。',
