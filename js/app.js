@@ -316,7 +316,7 @@
     const name = m.name || (lp && lp.displayName) || '';
     const field = (id, label, req, val, ph, multi) => `
       <label class="field"><span>${label} ${req ? '<em>必須</em>' : '<i>任意</i>'}</span>
-        ${multi ? `<textarea id="${id}" rows="4" placeholder="${ph}" ${req ? 'required' : ''}>${esc(val)}</textarea>`
+        ${multi ? `<textarea id="${id}" rows="${multi === true ? 4 : multi}" placeholder="${ph}" ${req ? 'required' : ''}>${esc(val)}</textarea>`
                 : `<input id="${id}" value="${esc(val)}" placeholder="${ph}" ${req ? 'required' : ''}>`}
       </label>`;
     return `${demoBar()}
@@ -347,11 +347,11 @@
         <div class="formsec">
           <span class="eyebrow dk">PODCAST</span>
           <h2>ポッドキャストについて</h2>
-          <p>FNVのポッドキャストで、お話を聞かせてもらうときの参考にします。下の3つはメンバー一覧には表示されません。</p>
+          <p>FNVのポッドキャストで、お話を聞かせてもらうときの参考にします。エピソードや当時の気持ちまで具体的に書いてもらえるほど、当日の質問を深められます。下の3つはメンバー一覧には表示されません。</p>
         </div>
-        ${field('f_talk', 'ポッドキャストで話せそうなこと', false, m.talkTopics, '仕事・趣味・地元の話などから、3つまで書いてください。例：飲食店の立ち上げ、サウナ、糸島のこと', true)}
-        ${field('f_turn', '仕事や人生の転機', false, m.turningPoint, 'ひとことで大丈夫です。話せる範囲で書いてください。', true)}
-        ${field('f_passion', '今いちばん熱中していること', false, m.passion, '仕事でも趣味でも大丈夫です。')}
+        ${field('f_talk', 'ポッドキャストで話せそうなこと', false, m.talkTopics, 'テーマと、そのテーマで話せるエピソードを具体的に書いてください（3つまで）。例：飲食店の立ち上げ（物件探しで20件断られた話、開店初日に起きたトラブル）／サウナ（全国で100か所以上回った中でのおすすめ）', 7)}
+        ${field('f_turn', '仕事や人生の転機', false, m.turningPoint, 'いつ、何があって、どう変わったかを具体的に書いてください。そのとき考えていたことや、今振り返って思うことも教えてください（話せる範囲で大丈夫です）。例：28歳で会社を辞めて独立。きっかけは〇〇で、最初の1年は〇〇に苦労した', 7)}
+        ${field('f_passion', '今いちばん熱中していること', false, m.passion, '仕事でも趣味でも大丈夫です。何に、どのくらい、なぜハマっているのかを具体的に書いてください。例：週3でキャンプ。始めたきっかけは子どもで、今は道具を自作している', 7)}
         <div class="field">
           <span>顔出しの同意 <em>必須</em></span>
           <label class="check"><input id="f_face" type="checkbox" ${m.faceConsent ? 'checked' : ''}><span>ポッドキャストに出演するときは、顔を含む映像と音声を、FNVのYouTube・Spotify・SNSで公開することに同意します</span></label>
