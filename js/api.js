@@ -119,6 +119,7 @@
             if (action === 'bootstrap') return resolve(payload());
             if (action === 'saveProfile') {
               const p = data.profile;
+              if (p.faceConsent !== true) throw new Error('登録には、顔出しへの同意が必要です');
               const first = !state.me;
               state.me = Object.assign(state.me || { id: 'me', rank: 'ルーキー', isAdmin: true, inviteCode: 'demo01', joinedAt: ymd(today).slice(0, 7).replace('-', '.'), inviteCount: 0 }, p,
                 { photoUrl: data.photoData || (state.me && state.me.photoUrl) || (profile && profile.pictureUrl) || '' });

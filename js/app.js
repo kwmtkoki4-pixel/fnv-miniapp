@@ -344,6 +344,19 @@
         ${first ? (S.inviter
           ? `<div class="field"><span>紹介者</span><p class="fixed">${esc(S.inviter)}さんからの招待です</p></div>`
           : field('f_ref', '紹介者', false, '', 'FNVを紹介してくれた人の名前（いれば）')) : ''}
+        <div class="formsec">
+          <span class="eyebrow dk">PODCAST</span>
+          <h2>ポッドキャストについて</h2>
+          <p>FNVのポッドキャストで、お話を聞かせてもらうときの参考にします。下の3つはメンバー一覧には表示されません。</p>
+        </div>
+        ${field('f_talk', 'ポッドキャストで話せそうなこと', false, m.talkTopics, '仕事・趣味・地元の話などから、3つまで書いてください。例：飲食店の立ち上げ、サウナ、糸島のこと', true)}
+        ${field('f_turn', '仕事や人生の転機', false, m.turningPoint, 'ひとことで大丈夫です。話せる範囲で書いてください。', true)}
+        ${field('f_passion', '今いちばん熱中していること', false, m.passion, '仕事でも趣味でも大丈夫です。')}
+        <div class="field">
+          <span>顔出しの同意 <em>必須</em></span>
+          <label class="check"><input id="f_face" type="checkbox" ${m.faceConsent ? 'checked' : ''}><span>ポッドキャストに出演するときは、顔を含む映像と音声を、FNVのYouTube・Spotify・SNSで公開することに同意します</span></label>
+          <p class="sub">FNVのポッドキャストは、顔を出して出演していただく形です。出演はお声がけのうえで決めます。</p>
+        </div>
         <p class="err" id="ferr" hidden></p>
         <button class="btn primary wide" type="submit" ${ui.busy ? 'disabled' : ''}>${first ? '登録してはじめる' : '保存する'}</button>
         ${first ? '<p class="sub center">プロフィールは、あとからマイページで変更できます</p>' : ''}
@@ -631,12 +644,14 @@
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
-      const profile = { name: v('f_name'), company: v('f_company'), title: v('f_title'), bio: v('f_bio'), interests: v('f_interests'), sns: v('f_sns') };
+      const profile = { name: v('f_name'), company: v('f_company'), title: v('f_title'), bio: v('f_bio'), interests: v('f_interests'), sns: v('f_sns'),
+        talkTopics: v('f_talk'), turningPoint: v('f_turn'), passion: v('f_passion'), faceConsent: document.getElementById('f_face').checked };
       const refEl = document.getElementById('f_ref');
       if (refEl) profile.referrer = refEl.value.trim();
       const miss = [['name', '氏名'], ['company', '会社名・学校名'], ['title', '役職・学年'], ['bio', '事業内容・自己紹介']].filter(([k]) => !profile[k]).map(([, l]) => l);
       const err = document.getElementById('ferr');
       if (miss.length) { err.textContent = `${miss.join('、')}を入力してください`; err.hidden = false; return; }
+      if (!profile.faceConsent) { err.textContent = '登録には、顔出しへの同意が必要です'; err.hidden = false; return; }
       ui.busy = true; f.querySelector('button[type=submit]').disabled = true;
       try {
         S = await API.call('saveProfile', { profile, pictureUrl: (API.lineProfile() || {}).pictureUrl || '', photoData });
