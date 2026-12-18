@@ -13,7 +13,7 @@ const TZ = 'Asia/Tokyo';
 const RANKS = ['ルーキー', 'レギュラー', 'キーマン', 'アンバサダー'];
 
 const SHEETS = {
-  'メンバー': ['userId', '氏名', '会社名・学校名', '役職・学年', '事業内容・自己紹介', 'つながりたい分野', 'HP・SNS', '写真URL', 'ランク', '入会年月', '紹介者', '登録日時', '更新日時', '運営', 'ポッドキャストで話せること', '転機', '熱中していること', '顔出し同意'],
+  'メンバー': ['userId', '氏名', '会社名・学校名', '役職・学年', '事業内容・自己紹介', 'つながりたい分野', 'HP・SNS', '写真URL', 'ランク', '入会年月', '紹介者', '登録日時', '更新日時', '運営', 'ポッドキャストで話せること', '転機', '熱中していること', '顔出し同意', '祭りや福岡の思い出'],
   'イベント': ['イベントID', '開催日', 'タイトル', '開始時刻', '場所', '告知文', '回答締切', '種類', '公開', 'レポート', '写真URL'],
   'お知らせ': ['ID', '日付', '種類', 'タイトル', '本文', '画像URL', '公開'],
   '出欠': ['イベントID', 'userId', '氏名', '回答', '回答日時'],
@@ -64,7 +64,7 @@ function doGet() {
 }
 
 // 新しい版で増えたシートや列を、setup をやり直さなくても自動で足す
-const SCHEMA_VER = 'v5';
+const SCHEMA_VER = 'v6';
 const DEFAULT_ROADMAP = [
   ['2026年12月', '祭りの方向性を決める', '進行中'],
   ['2027年1〜3月', '企画・会場・協賛を固める', '予定'],
@@ -291,6 +291,7 @@ function payload(userId, ref) {
   me.talkTopics = String(meRow['ポッドキャストで話せること'] || '');
   me.turningPoint = String(meRow['転機'] || '');
   me.passion = String(meRow['熱中していること'] || '');
+  me.festival = String(meRow['祭りや福岡の思い出'] || '');
   me.faceConsent = !!String(meRow['顔出し同意'] || '').trim();
   me.inviteCode = inviteCode(userId);
   const out = { me, members: members.map(toMember), events, archive, news };
@@ -517,7 +518,8 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
     '紹介者': cur ? cur['紹介者'] : referrerName(t.rows, ref, p.referrer),
     '登録日時': cur ? cur['登録日時'] : now(),
     '更新日時': now(),
-    'ポッドキャストで話せること': clip(p.talkTopics, 200), '転機': clip(p.turningPoint, 200), '熱中していること': clip(p.passion, 200),
+    'ポッドキャストで話せること': clip(p.talkTopics, 1000), '転機': clip(p.turningPoint, 1000), '熱中していること': clip(p.passion, 1000),
+    '祭りや福岡の思い出': clip(p.festival, 1000),
     // 顔出し同意: 同意した日時を残す（すでに同意済みならその日時のまま）
     '顔出し同意': cur && String(cur['顔出し同意'] || '').trim() ? cur['顔出し同意'] : now()
   };
