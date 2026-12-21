@@ -64,7 +64,7 @@ function doGet() {
 }
 
 // 新しい版で増えたシートや列を、setup をやり直さなくても自動で足す
-const SCHEMA_VER = 'v6';
+const SCHEMA_VER = 'v7';
 const DEFAULT_ROADMAP = [
   ['2026年12月', '祭りの方向性を決める', '進行中'],
   ['2027年1〜3月', '企画・会場・協賛を固める', '予定'],
@@ -76,7 +76,9 @@ const PUBLIC_SETTINGS = [
   ['Instagram', '', '祭りページに表示するリンク（空欄なら表示しない）'],
   ['X', '', '同上'],
   ['ポッドキャスト', '', '同上'],
-  ['LP', '', '同上（FNVとは）']
+  ['LP', '', '同上（FNVとは）'],
+  ['通知メール', '', '出欠の回答・新しい登録をメールで知らせる宛先（カンマ区切りで複数可）。空欄ならこのスプシの持ち主に届く。「オフ」で停止'],
+  ['LINE通知', 'オフ', '「オン」にすると運営メンバー（メンバーシートの運営にチェック）のLINEにも届く。公式LINEの月の送信数を使います。スクリプトプロパティ LINE_TOKEN が必要']
 ];
 // ポイントルールの初期値。点数はシート「ポイントルール」で変えられる（0にするとそのルールは止まる）
 const DEFAULT_RULES = [
@@ -524,6 +526,7 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
     '顔出し同意': cur && String(cur['顔出し同意'] || '').trim() ? cur['顔出し同意'] : now()
   };
   writeRow(t, cur ? cur._row : null, obj);
+  if (!cur) notify('【FNV】新しいメンバー登録: ' + obj['氏名'] + 'さん', obj['氏名'] + 'さん（' + (obj['会社名・学校名'] || '') + '）がミニアプリに登録しました。' + (obj['紹介者'] ? '\n紹介者: ' + obj['紹介者'] : ''));
 }
 
 // 紹介者: 招待リンクから来たらその人、なければ本人が書いた名前
@@ -548,6 +551,37 @@ function saveAnswer(userId, eventId, answer) {
   const cur = t.rows.find((r) => String(r['イベントID']) === eventId && r.userId === userId);
   if (cur && cur['回答'] === '参加') throw new Error('「参加」で確定済みのため変更できません。行けなくなった場合は運営に直接ご連絡ください');
   writeRow(t, cur ? cur._row : null, { 'イベントID': eventId, userId, '氏名': me['氏名'], '回答': label, '回答日時': now() });
+  if (!cur || cur['回答'] !== label) {
+    const cnt = t.rows.filter((r) => String(r['イベントID']) === eventId && r.userId !== userId && r['回答'] === '参加').length + (label === '参加' ? 1 : 0);
+    notify('【FNV】' + me['氏名'] + 'さんが「' + label + '」と回答',
+      me['氏名'] + 'さんが「' + ev['タイトル'] + '」（' + ymd(ev['開催日']) + '）に「' + label + '」と回答しました。' + (cur ? '（前回: ' + cur['回答'] + '）' : '') + '\n現在の参加: ' + cnt + '名');
+  }
+}
+
+// ---------- 運営への通知（メール／LINE） ----------
+// 通知に失敗しても、回答や登録そのものは止めない
+function notify(subject, body) {
+  try {
+    const to = String(setting('通知メール') || '').trim();
+    if (to !== 'オフ') {
+      const addr = to || Session.getEffectiveUser().getEmail();
+      if (addr) MailApp.sendEmail(addr, subject, body + '\n\nスプレッドシート: ' + SpreadsheetApp.getActiveSpreadsheet().getUrl());
+    }
+  } catch (e) { console.error('mail', e); }
+  try {
+    const token = PropertiesService.getScriptProperties().getProperty('LINE_TOKEN');
+    if (String(setting('LINE通知')).trim() !== 'オン' || !token) return;
+    const ids = table('メンバー').rows.filter((r) => isTrue(r['運営']) && r.userId).map((r) => r.userId);
+    if (!ids.length) return;
+    UrlFetchApp.fetch('https://api.line.me/v2/bot/message/multicast', {
+      method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true,
+      payload: JSON.stringify({ to: ids.slice(0, 500), messages: [{ type: 'text', text: body.slice(0, 4900) }] })
+    });
+  } catch (e) { console.error('line', e); }
+}
+// 初回に一度実行して、メール送信を許可する（テスト通知が届きます）
+function testNotify() {
+  notify('【FNV】通知のテスト', 'ミニアプリからの通知のテストです。出欠の回答や新しい登録があると、このように届きます。');
 }
 
 // ---------- プロフィール写真 ----------
