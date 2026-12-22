@@ -258,8 +258,10 @@ function payload(userId, ref) {
   const today = ymd(new Date());
   const att = table('出欠').rows;
   const evRows = table('イベント').rows.filter((r) => r['イベントID'] && isTrue(r['公開']));
-  const events = evRows.filter((r) => ymd(r['開催日']) >= today)
-    .sort((a, b) => ymd(a['開催日']).localeCompare(ymd(b['開催日'])))
+  // 開催日が空欄のイベントは「日程未定」として最後に出す（回答はできない）
+  const evKey = (r) => ymd(r['開催日']) || '9999';
+  const events = evRows.filter((r) => !ymd(r['開催日']) || ymd(r['開催日']) >= today)
+    .sort((a, b) => evKey(a).localeCompare(evKey(b)))
     .map((r) => {
       const id = String(r['イベントID']);
       const mine = att.find((a) => String(a['イベントID']) === id && a.userId === userId);
@@ -272,7 +274,7 @@ function payload(userId, ref) {
     });
 
   // 過去のイベント（アーカイブ）
-  const archive = evRows.filter((r) => ymd(r['開催日']) < today)
+  const archive = evRows.filter((r) => ymd(r['開催日']) && ymd(r['開催日']) < today)
     .sort((a, b) => ymd(b['開催日']).localeCompare(ymd(a['開催日'])))
     .map((r) => {
       const id = String(r['イベントID']);
@@ -439,7 +441,7 @@ function adminData(members, att) {
   const names = members.map((m) => ({ userId: m.userId, name: m['氏名'] }));
   const events = table('イベント').rows
     .filter((r) => r['イベントID'])
-    .sort((a, b) => ymd(a['開催日']).localeCompare(ymd(b['開催日'])))
+    .sort((a, b) => (ymd(a['開催日']) || '9999').localeCompare(ymd(b['開催日']) || '9999'))
     .map((r) => {
       const id = String(r['イベントID']);
       const ans = {};
@@ -541,6 +543,7 @@ function saveAnswer(userId, eventId, answer) {
   if (!label) throw new Error('回答の種類が正しくありません');
   const ev = table('イベント').rows.find((r) => String(r['イベントID']) === eventId);
   if (!ev) throw new Error('イベントが見つかりません');
+  if (!ymd(ev['開催日'])) throw new Error('日程が決まってから回答できます');
   const dl = ymd(ev['回答締切']);
   if (dl && ymd(new Date()) > dl) throw new Error('回答の締切を過ぎています。運営に直接ご連絡ください');
   const me = table('メンバー').rows.find((r) => r.userId === userId);

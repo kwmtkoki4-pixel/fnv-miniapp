@@ -24,9 +24,9 @@
   }
   function parseDate(s) { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); }
   function todayStart() { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); }
-  function md(s) { const d = parseDate(s); return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`; }
-  function mdw(s) { const d = parseDate(s); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; }
-  function wday(s) { return WD[parseDate(s).getDay()] + '曜日'; }
+  function md(s) { if (!s) return '未定'; const d = parseDate(s); return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`; }
+  function mdw(s) { if (!s) return '未定'; const d = parseDate(s); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; }
+  function wday(s) { if (!s) return ''; return WD[parseDate(s).getDay()] + '曜日'; }
   function daysLeft(s) { return Math.round((parseDate(s) - todayStart()) / 86400000); }
   function closed(ev) { return ev.deadline && daysLeft(ev.deadline) < 0; }
   function toast(msg) {
@@ -65,6 +65,7 @@
   // ---------- 出欠 ----------
   const ANS = { yes: '参加', maybe: '未定', no: '不参加' };
   function rsvp(ev, dark) {
+    if (!ev.date) return '<p class="rs-msg">日程が決まりしだい、ここから出欠を回答できるようになります。</p>';
     const a = ev.myAnswer || '';
     const locked = a === 'yes';
     const isClosed = closed(ev);
@@ -110,7 +111,9 @@
 
   function viewHome() {
     const me = S.me;
-    const next = S.events[0];
+    // 次回 = 回答を受け付けているいちばん近いイベント（なければ日程が決まっている直近のもの）
+    const dated = S.events.filter((e) => e.date);
+    const next = dated.find((e) => !closed(e)) || dated[0];
     const fest = daysLeft(C.FESTIVAL_DATE);
     return `${demoBar()}
     <header class="hero">
@@ -233,15 +236,15 @@
       </section>
       ${S.events.length ? S.events.map((ev, i) => `
       <article class="event">
-        <div class="ev-head"><span class="eyebrow">${i === 0 ? '<span class="new">NEW</span>' : ''}${esc(ev.type || 'イベント')}</span>${ev.myAnswer ? `<span class="pill a-${ev.myAnswer}">${ANS[ev.myAnswer]}</span>` : '<span class="pill warn">未回答</span>'}</div>
+        <div class="ev-head"><span class="eyebrow">${i === 0 ? '<span class="new">NEW</span>' : ''}${esc(ev.type || 'イベント')}</span>${!ev.date ? '<span class="pill">日程調整中</span>' : ev.myAnswer ? `<span class="pill a-${ev.myAnswer}">${ANS[ev.myAnswer]}</span>` : '<span class="pill warn">未回答</span>'}</div>
         <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${wday(ev.date)}</span></div>
         <h2>${esc(ev.title)}</h2>
         <p class="sub">${[ev.start, ev.venue].filter(Boolean).map(esc).join(' ／ ')}</p>
         ${ev.note ? `<p class="note">${esc(ev.note).replace(/\n/g, '<br>')}</p>` : ''}
-        <div class="ev-meta">
+        ${ev.date ? `<div class="ev-meta">
           <div><small>回答締切</small><b>${ev.deadline ? mdw(ev.deadline) + ' 23:59' : '—'}</b></div>
           <div class="right">${ev.deadline && !closed(ev) ? `<span class="warn-t">あと ${daysLeft(ev.deadline)}日</span>` : ''}<small>参加予定 ${Number(ev.yesCount || 0)}名</small></div>
-        </div>
+        </div>` : ''}
         ${rsvp(ev, false)}
       </article>`).join('') : '<section class="empty">次の予定は準備中です。</section>'}
       ${S.archive.length ? `<a href="#archive" class="arch-link"><span><span class="eyebrow">ARCHIVE</span><b>過去のイベント</b><small>写真とレポート ${S.archive.length}件</small></span><span aria-hidden="true">→</span></a>` : ''}

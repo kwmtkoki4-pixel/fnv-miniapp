@@ -65,7 +65,8 @@
       ],
       events: [
         { eventId: 'e1', date: ymd(add(19)), title: 'FNV 交流会', start: '', venue: '天神（会場は個別にご連絡します）', note: '奮ってご参加ください。知り合いを誘っての参加も大歓迎です。会員以外の方もゲストとして参加できます。', deadline: ymd(add(13)), type: '交流会', yesCount: 8 },
-        { eventId: 'e2', date: ymd(add(33)), title: '定例会：各社プレゼンとフィードバック', start: '', venue: '天神', note: '', deadline: ymd(add(26)), type: '定例会', yesCount: 3 }
+        { eventId: 'e2', date: ymd(add(33)), title: '定例会：各社プレゼンとフィードバック', start: '', venue: '天神', note: '', deadline: ymd(add(26)), type: '定例会', yesCount: 3 },
+        { eventId: 'e3', date: '', title: 'FNV 交流会（2月）', start: '', venue: '天神', note: '2月の日程は調整中です。決まりしだいお知らせします。', deadline: '', type: '交流会', yesCount: 0 }
       ],
       answers: {},
       news: [
