@@ -258,8 +258,10 @@ function payload(userId, ref) {
   const today = ymd(new Date());
   const att = table('出欠').rows;
   const evRows = table('イベント').rows.filter((r) => r['イベントID'] && isTrue(r['公開']));
-  const events = evRows.filter((r) => ymd(r['開催日']) >= today)
-    .sort((a, b) => ymd(a['開催日']).localeCompare(ymd(b['開催日'])))
+  // 開催日が空欄のイベントは「日程未定」として最後に出す（回答はできない）
+  const evKey = (r) => ymd(r['開催日']) || '9999';
+  const events = evRows.filter((r) => !ymd(r['開催日']) || ymd(r['開催日']) >= today)
+    .sort((a, b) => evKey(a).localeCompare(evKey(b)))
     .map((r) => {
       const id = String(r['イベントID']);
       const mine = att.find((a) => String(a['イベントID']) === id && a.userId === userId);
@@ -272,7 +274,7 @@ function payload(userId, ref) {
     });
 
   // 過去のイベント（アーカイブ）
-  const archive = evRows.filter((r) => ymd(r['開催日']) < today)
+  const archive = evRows.filter((r) => ymd(r['開催日']) && ymd(r['開催日']) < today)
     .sort((a, b) => ymd(b['開催日']).localeCompare(ymd(a['開催日'])))
     .map((r) => {
       const id = String(r['イベントID']);
@@ -440,7 +442,7 @@ function adminData(members, att) {
   const names = members.map((m) => ({ userId: m.userId, name: m['氏名'] }));
   const events = table('イベント').rows
     .filter((r) => r['イベントID'])
-    .sort((a, b) => ymd(a['開催日']).localeCompare(ymd(b['開催日'])))
+    .sort((a, b) => (ymd(a['開催日']) || '9999').localeCompare(ymd(b['開催日']) || '9999'))
     .map((r) => {
       const id = String(r['イベントID']);
       const ans = {};
@@ -506,7 +508,6 @@ function keepOrSave(list, before, prefix, max) {
 function saveProfile(userId, p, pictureUrl, photoData, ref) {
   const req = ['name', 'company', 'title', 'bio'];
   req.forEach((k) => { if (!String(p[k] || '').trim()) throw new Error('必須の項目が入力されていません'); });
-  if (p.faceConsent !== true) throw new Error('登録には、顔出しへの同意が必要です');
   const clip = (s, n) => String(s || '').trim().slice(0, n);
   const t = table('メンバー');
   const cur = t.rows.find((r) => r.userId === userId);
@@ -522,8 +523,8 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
     '更新日時': now(),
     'ポッドキャストで話せること': clip(p.talkTopics, 1000), '転機': clip(p.turningPoint, 1000), '熱中していること': clip(p.passion, 1000),
     '祭りや福岡の思い出': clip(p.festival, 1000),
-    // 顔出し同意: 同意した日時を残す（すでに同意済みならその日時のまま）
-    '顔出し同意': cur && String(cur['顔出し同意'] || '').trim() ? cur['顔出し同意'] : now()
+    // 顔出し同意: 登録画面からは外した（出演のたびに個別に確認する）。過去に同意した日時はそのまま残す
+    '顔出し同意': cur ? cur['顔出し同意'] : ''
   };
   writeRow(t, cur ? cur._row : null, obj);
   if (!cur) notify('【FNV】新しいメンバー登録: ' + obj['氏名'] + 'さん', obj['氏名'] + 'さん（' + (obj['会社名・学校名'] || '') + '）がミニアプリに登録しました。' + (obj['紹介者'] ? '\n紹介者: ' + obj['紹介者'] : ''));
@@ -543,6 +544,7 @@ function saveAnswer(userId, eventId, answer) {
   if (!label) throw new Error('回答の種類が正しくありません');
   const ev = table('イベント').rows.find((r) => String(r['イベントID']) === eventId);
   if (!ev) throw new Error('イベントが見つかりません');
+  if (!ymd(ev['開催日'])) throw new Error('日程が決まってから回答できます');
   const dl = ymd(ev['回答締切']);
   if (dl && ymd(new Date()) > dl) throw new Error('回答の締切を過ぎています。運営に直接ご連絡ください');
   const me = table('メンバー').rows.find((r) => r.userId === userId);

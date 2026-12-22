@@ -24,9 +24,9 @@
   }
   function parseDate(s) { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); }
   function todayStart() { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); }
-  function md(s) { const d = parseDate(s); return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`; }
-  function mdw(s) { const d = parseDate(s); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; }
-  function wday(s) { return WD[parseDate(s).getDay()] + '曜日'; }
+  function md(s) { if (!s) return '未定'; const d = parseDate(s); return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`; }
+  function mdw(s) { if (!s) return '未定'; const d = parseDate(s); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; }
+  function wday(s) { if (!s) return ''; return WD[parseDate(s).getDay()] + '曜日'; }
   function daysLeft(s) { return Math.round((parseDate(s) - todayStart()) / 86400000); }
   function closed(ev) { return ev.deadline && daysLeft(ev.deadline) < 0; }
   function toast(msg) {
@@ -65,6 +65,7 @@
   // ---------- 出欠 ----------
   const ANS = { yes: '参加', maybe: '未定', no: '不参加' };
   function rsvp(ev, dark) {
+    if (!ev.date) return '<p class="rs-msg">日程が決まりしだい、ここから出欠を回答できるようになります。</p>';
     const a = ev.myAnswer || '';
     const locked = a === 'yes';
     const isClosed = closed(ev);
@@ -110,7 +111,9 @@
 
   function viewHome() {
     const me = S.me;
-    const next = S.events[0];
+    // 次回 = 回答を受け付けているいちばん近いイベント（なければ日程が決まっている直近のもの）
+    const dated = S.events.filter((e) => e.date);
+    const next = dated.find((e) => !closed(e)) || dated[0];
     const fest = daysLeft(C.FESTIVAL_DATE);
     return `${demoBar()}
     <header class="hero">
@@ -233,15 +236,15 @@
       </section>
       ${S.events.length ? S.events.map((ev, i) => `
       <article class="event">
-        <div class="ev-head"><span class="eyebrow">${i === 0 ? '<span class="new">NEW</span>' : ''}${esc(ev.type || 'イベント')}</span>${ev.myAnswer ? `<span class="pill a-${ev.myAnswer}">${ANS[ev.myAnswer]}</span>` : '<span class="pill warn">未回答</span>'}</div>
+        <div class="ev-head"><span class="eyebrow">${i === 0 ? '<span class="new">NEW</span>' : ''}${esc(ev.type || 'イベント')}</span>${!ev.date ? '<span class="pill">日程調整中</span>' : ev.myAnswer ? `<span class="pill a-${ev.myAnswer}">${ANS[ev.myAnswer]}</span>` : '<span class="pill warn">未回答</span>'}</div>
         <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${wday(ev.date)}</span></div>
         <h2>${esc(ev.title)}</h2>
         <p class="sub">${[ev.start, ev.venue].filter(Boolean).map(esc).join(' ／ ')}</p>
         ${ev.note ? `<p class="note">${esc(ev.note).replace(/\n/g, '<br>')}</p>` : ''}
-        <div class="ev-meta">
+        ${ev.date ? `<div class="ev-meta">
           <div><small>回答締切</small><b>${ev.deadline ? mdw(ev.deadline) + ' 23:59' : '—'}</b></div>
           <div class="right">${ev.deadline && !closed(ev) ? `<span class="warn-t">あと ${daysLeft(ev.deadline)}日</span>` : ''}<small>参加予定 ${Number(ev.yesCount || 0)}名</small></div>
-        </div>
+        </div>` : ''}
         ${rsvp(ev, false)}
       </article>`).join('') : '<section class="empty">次の予定は準備中です。</section>'}
       ${S.archive.length ? `<a href="#archive" class="arch-link"><span><span class="eyebrow">ARCHIVE</span><b>過去のイベント</b><small>写真とレポート ${S.archive.length}件</small></span><span aria-hidden="true">→</span></a>` : ''}
@@ -353,11 +356,6 @@
         ${field('f_turn', '仕事や人生の転機', false, m.turningPoint, 'いつ、何があって、どう変わったかを具体的に書いてください。そのとき考えていたことや、今振り返って思うことも教えてください（話せる範囲で大丈夫です）。例：28歳で会社を辞めて独立。きっかけは〇〇で、最初の1年は〇〇に苦労した', 7)}
         ${field('f_passion', '今いちばん熱中していること', false, m.passion, '仕事でも趣味でも大丈夫です。何に、どのくらい、なぜハマっているのかを具体的に書いてください。例：週3でキャンプ。始めたきっかけは子どもで、今は道具を自作している', 7)}
         ${field('f_fest', '祭りや福岡の思い出', false, m.festival, '祭りの思い出や「祭りでこんなことをやってみたい」こと、福岡とのつながりなど、話せる範囲で書いてください。例：子どもの頃の山笠、今年の祭りで裏方をやってみたい', 7)}
-        <div class="field">
-          <span>顔出しの同意 <em>必須</em></span>
-          <label class="check"><input id="f_face" type="checkbox" ${m.faceConsent ? 'checked' : ''}><span>ポッドキャストに出演するときは、顔を含む映像と音声を、FNVのYouTube・Spotify・SNSで公開することに同意します</span></label>
-          <p class="sub">FNVのポッドキャストは、顔を出して出演していただく形です。出演はお声がけのうえで決めます。</p>
-        </div>
         <p class="err" id="ferr" hidden></p>
         <button class="btn primary wide" type="submit" ${ui.busy ? 'disabled' : ''}>${first ? '登録してはじめる' : '保存する'}</button>
         ${first ? '<p class="sub center">プロフィールは、あとからマイページで変更できます</p>' : ''}
@@ -646,13 +644,12 @@
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
       const profile = { name: v('f_name'), company: v('f_company'), title: v('f_title'), bio: v('f_bio'), interests: v('f_interests'), sns: v('f_sns'),
-        talkTopics: v('f_talk'), turningPoint: v('f_turn'), passion: v('f_passion'), festival: v('f_fest'), faceConsent: document.getElementById('f_face').checked };
+        talkTopics: v('f_talk'), turningPoint: v('f_turn'), passion: v('f_passion'), festival: v('f_fest') };
       const refEl = document.getElementById('f_ref');
       if (refEl) profile.referrer = refEl.value.trim();
       const miss = [['name', '氏名'], ['company', '会社名・学校名'], ['title', '役職・学年'], ['bio', '事業内容・自己紹介']].filter(([k]) => !profile[k]).map(([, l]) => l);
       const err = document.getElementById('ferr');
       if (miss.length) { err.textContent = `${miss.join('、')}を入力してください`; err.hidden = false; return; }
-      if (!profile.faceConsent) { err.textContent = '登録には、顔出しへの同意が必要です'; err.hidden = false; return; }
       ui.busy = true; f.querySelector('button[type=submit]').disabled = true;
       try {
         S = await API.call('saveProfile', { profile, pictureUrl: (API.lineProfile() || {}).pictureUrl || '', photoData });
