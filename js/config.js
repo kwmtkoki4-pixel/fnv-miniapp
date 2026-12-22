@@ -11,6 +11,8 @@ window.FNV_CONFIG = {
   // 公式LINE
   OA_ID: '@648bhaqu',
   CONTACT_URL: 'https://lin.ee/nYV7ONu',
+  // 「仲間を誘う」で送る公式LINEの友だち追加リンク（今は上の公式LINEのリンクと同じ）
+  FRIEND_URL: 'https://lin.ee/nYV7ONu',
 
   // 第1弾の祭り（カウントダウン用）
   FESTIVAL_DATE: '2027-09-25',

@@ -194,12 +194,12 @@
   // ---------- 仲間を誘う ----------
   function inviteUrl() { return `https://miniapp.line.me/${C.LIFF_ID}?ref=${encodeURIComponent(S.me.inviteCode || '')}`; }
   function inviteText() {
-    return `【FNVへのお誘い】\n福岡で「100年続く祭り」をみんなでつくる集まり、Fukuoka New Vintage（FNV）に参加しています。\n学生から経営者まで、いろんな人が集まっていて、交流会もあります。会費は無料です。\nよかったら一緒にどうですか？\n\n▼ここから参加登録できます\n${inviteUrl()}\n\n${S.me.name}より`;
+    return `【コミュニティ参加の招待】\n福岡で「100年続く祭り」をつくるコミュニティ、Fukuoka New Vintage（FNV）に入っています。\n毎月の交流会は、会員でなくても1人でも気軽に来られます。\nよかったら一度のぞきに来ませんか？\n\n▼公式LINE（ここから交流会に申し込めます）\n${C.FRIEND_URL || C.CONTACT_URL}`;
   }
   function openInvite() {
     openSheet('仲間を誘う', `
       <section><div class="eyebrow dk">INVITE</div><h2 class="sheet-h">仲間を誘う</h2>
-        <p>あなた専用の招待リンクを、LINEで友だちに送れます。このリンクから登録した人は、紹介者があなたとして記録されます。</p></section>
+        <p>FNVの公式LINEの友だち追加リンクを、LINEで友だちに送れます。登録するときに紹介者の欄にあなたの名前を入れてもらうと、紹介した人として数えられます。</p></section>
       <section><div class="eyebrow dk">送るメッセージ</div><p class="preview">${para(inviteText())}</p></section>
       <button class="btn primary wide" data-act="shareInvite">LINEで友だちに送る</button>
       <button class="btn outline" data-act="copyInvite">リンクだけコピー</button>
@@ -217,8 +217,9 @@
     location.href = 'https://line.me/R/share?text=' + encodeURIComponent(text);
   }
   async function copyInvite() {
-    try { await navigator.clipboard.writeText(inviteUrl()); toast('リンクをコピーしました'); }
-    catch (e) { window.prompt('このリンクをコピーしてください', inviteUrl()); }
+    const url = C.FRIEND_URL || C.CONTACT_URL;
+    try { await navigator.clipboard.writeText(url); toast('リンクをコピーしました'); }
+    catch (e) { window.prompt('このリンクをコピーしてください', url); }
   }
 
   function viewEvents() {
