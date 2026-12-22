@@ -357,9 +357,8 @@
         ${field('f_bio', '事業内容・自己紹介', true, m.bio, 'どんなことをしているか、FNVでやってみたいこと', true)}
         ${field('f_interests', 'つながりたい分野', false, m.interests, '例：飲食、デザイン、採用')}
         ${field('f_sns', 'HP・SNS', false, m.sns, 'https://')}
-        ${first ? (S.inviter
-          ? `<div class="field"><span>紹介者</span><p class="fixed">${esc(S.inviter)}さんからの招待です</p></div>`
-          : field('f_ref', '紹介者', false, '', 'FNVを紹介してくれた人の名前（いれば）')) : refPicker(m)}
+        ${first ? `${field('f_ref', '紹介者', false, S.inviter || '', 'FNVを紹介してくれた人の名前（いれば）')}
+          ${S.inviter ? `<p class="sub">${esc(S.inviter)}さんからの招待リンクで開いたので、名前を入れてあります。違うときは直してください。</p>` : ''}` : refPicker(m)}
         ${field('f_turn', '仕事や人生の転機', false, m.turningPoint, 'いつ、何があって、どう変わったかを具体的に書いてください。そのとき考えていたことや、今振り返って思うことも教えてください（話せる範囲で大丈夫です）。例：28歳で会社を辞めて独立。きっかけは〇〇で、最初の1年は〇〇に苦労した', 7)}
         ${field('f_passion', '今いちばん熱中していること', false, m.passion, '仕事でも趣味でも大丈夫です。何に、どのくらい、なぜハマっているのかを具体的に書いてください。例：週3でキャンプ。始めたきっかけは子どもで、今は道具を自作している', 7)}
         ${field('f_fest', '祭りや福岡の思い出', false, m.festival, '祭りの思い出や「祭りでこんなことをやってみたい」こと、福岡とのつながりなど、話せる範囲で書いてください。例：子どもの頃の山笠、今年の祭りで裏方をやってみたい', 7)}

@@ -540,6 +540,8 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
 
 // 紹介者: 招待リンクから来たらその人、なければ本人が書いた名前
 function referrerName(rows, ref, typed) {
+  // 登録画面で本人が紹介者の欄を書いた（直した）ときは、それを優先する
+  if (typed !== undefined) return String(typed || '').trim().slice(0, 40);
   if (ref) {
     const by = rows.find((r) => r.userId && inviteCode(r.userId) === String(ref));
     if (by) return by['氏名'];
