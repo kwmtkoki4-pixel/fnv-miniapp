@@ -521,11 +521,13 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
     '紹介者': cur ? cur['紹介者'] : referrerName(t.rows, ref, p.referrer),
     '登録日時': cur ? cur['登録日時'] : now(),
     '更新日時': now(),
-    'ポッドキャストで話せること': clip(p.talkTopics, 1000), '転機': clip(p.turningPoint, 1000), '熱中していること': clip(p.passion, 1000),
+    '転機': clip(p.turningPoint, 1000), '熱中していること': clip(p.passion, 1000),
     '祭りや福岡の思い出': clip(p.festival, 1000),
     // 顔出し同意: 登録画面からは外した（出演のたびに個別に確認する）。過去に同意した日時はそのまま残す
     '顔出し同意': cur ? cur['顔出し同意'] : ''
   };
+  // 「ポッドキャストで話せること」は12/22に画面から外した。送られてきたときだけ書き、なければ前の回答を残す
+  if (p.talkTopics !== undefined) obj['ポッドキャストで話せること'] = clip(p.talkTopics, 1000);
   writeRow(t, cur ? cur._row : null, obj);
   if (!cur) notify('【FNV】新しいメンバー登録: ' + obj['氏名'] + 'さん', obj['氏名'] + 'さん（' + (obj['会社名・学校名'] || '') + '）がミニアプリに登録しました。' + (obj['紹介者'] ? '\n紹介者: ' + obj['紹介者'] : ''));
 }
