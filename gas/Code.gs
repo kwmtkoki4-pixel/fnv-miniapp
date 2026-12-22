@@ -507,7 +507,6 @@ function keepOrSave(list, before, prefix, max) {
 function saveProfile(userId, p, pictureUrl, photoData, ref) {
   const req = ['name', 'company', 'title', 'bio'];
   req.forEach((k) => { if (!String(p[k] || '').trim()) throw new Error('必須の項目が入力されていません'); });
-  if (p.faceConsent !== true) throw new Error('登録には、顔出しへの同意が必要です');
   const clip = (s, n) => String(s || '').trim().slice(0, n);
   const t = table('メンバー');
   const cur = t.rows.find((r) => r.userId === userId);
@@ -522,8 +521,8 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
     '登録日時': cur ? cur['登録日時'] : now(),
     '更新日時': now(),
     'ポッドキャストで話せること': clip(p.talkTopics, 200), '転機': clip(p.turningPoint, 200), '熱中していること': clip(p.passion, 200),
-    // 顔出し同意: 同意した日時を残す（すでに同意済みならその日時のまま）
-    '顔出し同意': cur && String(cur['顔出し同意'] || '').trim() ? cur['顔出し同意'] : now()
+    // 顔出し同意: 登録画面からは外した（出演のたびに個別に確認する）。過去に同意した日時はそのまま残す
+    '顔出し同意': cur ? cur['顔出し同意'] : ''
   };
   writeRow(t, cur ? cur._row : null, obj);
   if (!cur) notify('【FNV】新しいメンバー登録: ' + obj['氏名'] + 'さん', obj['氏名'] + 'さん（' + (obj['会社名・学校名'] || '') + '）がミニアプリに登録しました。' + (obj['紹介者'] ? '\n紹介者: ' + obj['紹介者'] : ''));
