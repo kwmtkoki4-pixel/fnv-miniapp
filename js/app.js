@@ -358,10 +358,10 @@
         ${field('f_interests', 'つながりたい分野', false, m.interests, '例：飲食、デザイン、採用')}
         ${field('f_sns', 'HP・SNS', false, m.sns, 'https://')}
         ${first ? `${field('f_ref', '紹介者', false, S.inviter || '', 'FNVを紹介してくれた人の名前（いれば）')}
-          ${S.inviter ? `<p class="sub">${esc(S.inviter)}さんからの招待リンクで開いたので、名前を入れてあります。違うときは直してください。</p>` : ''}` : refPicker(m)}
+          ${S.inviter ? `<p class="sub">${esc(S.inviter)}さんからの招待リンクで開いたので、名前を入れてあります。違うときは直してください。</p>` : ''}` : (S.ver ? refPicker(m) : '')}
         ${field('f_turn', '仕事や人生の転機', false, m.turningPoint, 'いつ、何があって、どう変わったかを具体的に書いてください。そのとき考えていたことや、今振り返って思うことも教えてください（話せる範囲で大丈夫です）。例：28歳で会社を辞めて独立。きっかけは〇〇で、最初の1年は〇〇に苦労した', 7)}
         ${field('f_passion', '今いちばん熱中していること', false, m.passion, '仕事でも趣味でも大丈夫です。何に、どのくらい、なぜハマっているのかを具体的に書いてください。例：週3でキャンプ。始めたきっかけは子どもで、今は道具を自作している', 7)}
-        ${field('f_fest', '祭りや福岡の思い出', false, m.festival, '祭りの思い出や「祭りでこんなことをやってみたい」こと、福岡とのつながりなど、話せる範囲で書いてください。例：子どもの頃の山笠、今年の祭りで裏方をやってみたい', 7)}
+        ${S.ver ? field('f_fest', '祭りや福岡の思い出', false, m.festival, '祭りの思い出や「祭りでこんなことをやってみたい」こと、福岡とのつながりなど、話せる範囲で書いてください。例：子どもの頃の山笠、今年の祭りで裏方をやってみたい', 7) : ''}
         <p class="err" id="ferr" hidden></p>
         <button class="btn primary wide" type="submit" ${ui.busy ? 'disabled' : ''}>${first ? '登録してはじめる' : '保存する'}</button>
         ${first ? '<p class="sub center">プロフィールは、あとからマイページで変更できます</p>' : ''}
@@ -650,7 +650,9 @@
       e.preventDefault();
       const v = (id) => document.getElementById(id).value.trim();
       const profile = { name: v('f_name'), company: v('f_company'), title: v('f_title'), bio: v('f_bio'), interests: v('f_interests'), sns: v('f_sns'),
-        turningPoint: v('f_turn'), passion: v('f_passion'), festival: v('f_fest') };
+        turningPoint: v('f_turn'), passion: v('f_passion') };
+      const festEl = document.getElementById('f_fest');
+      if (festEl) profile.festival = festEl.value.trim();
       const refEl = document.getElementById('f_ref');
       if (refEl) profile.referrer = refEl.value.trim();
       const miss = [['name', '氏名'], ['company', '会社名・学校名'], ['title', '役職・学年'], ['bio', '事業内容・自己紹介']].filter(([k]) => !profile[k]).map(([, l]) => l);

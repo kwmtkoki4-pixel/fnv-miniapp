@@ -241,7 +241,7 @@ function payload(userId, ref) {
   if (!meRow) {
     // 未登録: 招待リンクから来た人には、紹介者の名前だけ返す
     const by = ref ? mt.rows.find((r) => r.userId && inviteCode(r.userId) === String(ref)) : null;
-    return { me: null, members: [], events: [], inviter: by ? by['氏名'] : '' };
+    return { me: null, members: [], events: [], inviter: by ? by['氏名'] : '', ver: SCHEMA_VER };
   }
 
   const members = mt.rows.filter((r) => r.userId && r['氏名']);
@@ -299,7 +299,7 @@ function payload(userId, ref) {
   me.faceConsent = !!String(meRow['顔出し同意'] || '').trim();
   me.inviteCode = inviteCode(userId);
   me.referrer = String(meRow['紹介者'] || '');
-  const out = { me, members: members.map(toMember), events, archive, news };
+  const out = { me, members: members.map(toMember), events, archive, news, ver: SCHEMA_VER };
   if (me.isAdmin) {
     out.admin = adminData(members, att);
     out.admin.news = table('お知らせ').rows.filter((r) => r['ID']).map(toNews).sort((a, b) => b.date.localeCompare(a.date));
