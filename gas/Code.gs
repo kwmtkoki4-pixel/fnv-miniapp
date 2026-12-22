@@ -246,13 +246,13 @@ function payload(userId, ref) {
 
   const members = mt.rows.filter((r) => r.userId && r['氏名']);
   const inviteCount = {};
-  members.forEach((r) => { const by = String(r['紹介者'] || '').trim(); if (by) inviteCount[by] = (inviteCount[by] || 0) + 1; });
+  members.forEach((r) => { const by = nm(r['紹介者']); if (by) inviteCount[by] = (inviteCount[by] || 0) + 1; });
   const toMember = (r, i) => ({
     id: r.userId === userId ? 'me' : 'm' + r._row,
     name: r['氏名'], company: r['会社名・学校名'], title: r['役職・学年'], bio: r['事業内容・自己紹介'],
     interests: r['つながりたい分野'], sns: r['HP・SNS'], photoUrl: r['写真URL'],
     rank: RANKS.indexOf(r['ランク']) >= 0 ? r['ランク'] : 'ルーキー',
-    joinedAt: String(r['入会年月'] || ''), inviteCount: inviteCount[r['氏名']] || 0
+    joinedAt: String(r['入会年月'] || ''), inviteCount: inviteCount[nm(r['氏名'])] || 0
   });
 
   const today = ymd(new Date());
@@ -298,6 +298,7 @@ function payload(userId, ref) {
   me.festival = String(meRow['祭りや福岡の思い出'] || '');
   me.faceConsent = !!String(meRow['顔出し同意'] || '').trim();
   me.inviteCode = inviteCode(userId);
+  me.referrer = String(meRow['紹介者'] || '');
   const out = { me, members: members.map(toMember), events, archive, news };
   if (me.isAdmin) {
     out.admin = adminData(members, att);
@@ -342,7 +343,7 @@ function memberStats(members, att, inviteCount) {
       name: m['氏名'], photoUrl: m['写真URL'], rank: RANKS.indexOf(m['ランク']) >= 0 ? m['ランク'] : 'ルーキー',
       joinedAt: String(m['入会年月'] || ''), events: target.length, yes, maybe, no, none, lastYes: last,
       leadDays: lead.length ? Math.round(lead.reduce((x, y) => x + y, 0) / lead.length * 10) / 10 : null,
-      invites: inviteCount[m['氏名']] || 0, points: pts[m['氏名']] || 0,
+      invites: inviteCount[nm(m['氏名'])] || 0, points: pts[m['氏名']] || 0,
       autoPoints: auto[m['氏名']] || 0, manualPoints: manual[m['氏名']] || 0,
       candidate: rankCandidate(m['ランク'], pts[m['氏名']] || 0, rule)
     };
@@ -393,8 +394,9 @@ function recalcPoints(members, att) {
     }
   });
   members.forEach((m) => {
-    const by = String(m['紹介者'] || '').trim();
-    if (!by || !members.some((x) => x['氏名'] === by)) return;
+    const owner = members.find((x) => nm(m['紹介者']) && nm(x['氏名']) === nm(m['紹介者']));
+    if (!owner || owner.userId === m.userId) return;
+    const by = owner['氏名'];
     add(ymd(m['登録日時']).slice(0, 10), by, 'referral_register', m['氏名'] + 'さんが登録');
     const f = firstYes[m.userId];
     if (f) add(f.date, by, 'referral_attend', m['氏名'] + 'さんが' + f.title + 'に参加');
@@ -430,6 +432,8 @@ function inviteCode(userId) {
   return d.slice(0, 6).map((b) => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
 }
 
+// 氏名の照合用: 半角・全角の空白を無視する（「川又光稀」と「川又 光稀」を同じ人として数える）
+function nm(v) { return String(v || '').replace(/[\s\u3000]/g, ''); }
 function isTrue(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
 
 function requireAdmin(userId) {
@@ -518,7 +522,8 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
     '写真URL': photoUrlFor(userId, cur ? String(cur['写真URL'] || '') : '', pictureUrl, photoData),
     'ランク': cur ? cur['ランク'] : 'ルーキー',
     '入会年月': cur ? cur['入会年月'] : Utilities.formatDate(new Date(), TZ, 'yyyy.MM'),
-    '紹介者': cur ? cur['紹介者'] : referrerName(t.rows, ref, p.referrer),
+    // 紹介者: 登録済みの人はプロフィール編集から直せる（送られてきたときだけ書く）。自分自身は入れない
+    '紹介者': cur ? (p.referrer !== undefined ? clip(p.referrer, 40) : cur['紹介者']) : referrerName(t.rows, ref, p.referrer),
     '登録日時': cur ? cur['登録日時'] : now(),
     '更新日時': now(),
     '転機': clip(p.turningPoint, 1000), '熱中していること': clip(p.passion, 1000),
@@ -528,6 +533,7 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
   };
   // 「ポッドキャストで話せること」は12/22に画面から外した。送られてきたときだけ書き、なければ前の回答を残す
   if (p.talkTopics !== undefined) obj['ポッドキャストで話せること'] = clip(p.talkTopics, 1000);
+  if (nm(obj['紹介者']) && nm(obj['紹介者']) === nm(obj['氏名'])) obj['紹介者'] = '';
   writeRow(t, cur ? cur._row : null, obj);
   if (!cur) notify('【FNV】新しいメンバー登録: ' + obj['氏名'] + 'さん', obj['氏名'] + 'さん（' + (obj['会社名・学校名'] || '') + '）がミニアプリに登録しました。' + (obj['紹介者'] ? '\n紹介者: ' + obj['紹介者'] : ''));
 }
