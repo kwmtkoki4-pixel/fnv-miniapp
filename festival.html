@@ -173,6 +173,9 @@ html{scroll-behavior:smooth}
   // これまでの活動（固定で表示。運営タブで写真を追加したイベントはこの下に自動で加わる）
   const P = 'assets/activity/';
   const ACTIVITIES = [
+    { key: '2026-12-22', label: '2026.12.22（火）', type: '交流会', title: '2027年の動きを共有、仲間づくりのスタート',
+      text: '12月の交流会は、薬院のお店でテーブルを囲んで開きました。扈山さんから共有があったのは、2027年の動きについて。9月の祭りに向けて、まずは一緒につくる仲間を増やすこと。来年6月の交流会までに、一人ひとりが身近な人に声をかけて、輪を広げていくことになりました。\n話が盛り上がったのは、「どんな人と祭りをつくりたいか」。経営者だけでなく、会社員や学生も一緒にやるからこそ長く続くのではという意見や、仕事だけでは出会えない人とつながれるのが祭りの良さだという声が上がりました。\n祭りは、100年続く文化をつくるための最初の一歩。その思いをあらためて分かち合う夜になりました。次回の交流会は、2027年1月26日（火）です。',
+      photos: [] },
     { key: '2026-12-07', label: '2026.12.07（月）', type: 'すり合わせ', title: 'ドローン会社・アクロス福岡とのすり合わせ',
       text: '祭りの目玉に据えるドローンショーの実現に向けて、ドローンショー会社、アクロス福岡、FNVの3者で打ち合わせを行いました。\nFNVからは、天神の街並みを再現したシミュレーションをもとに、アクロス福岡の上空にドローンを浮かべたときの見え方や演出のイメージを共有。機数や演出の内容、会場との連携について、それぞれの立場から意見を出し合いました。\n打ち合わせの後は現地へ移動し、実際の会場の広さや観覧する位置からの見え方を確認。頭の中のイメージを、実際に形にしていくための大きな一歩になりました。',
       note: '※写真はシミュレーションによるイメージです', photos: [P + 'drone_2.jpg'] },
@@ -188,7 +191,8 @@ html{scroll-behavior:smooth}
   ];
 
   function renderActs(dyn) {
-    const A = ACTIVITIES.concat((dyn || []).map((a) => ({ key: a.date, label: a.date.replace(/-/g, '.'), type: a.type, title: a.title, text: '', photos: a.photos || [] })))
+    const A = ACTIVITIES.map((x) => { const a = (dyn || []).find((y) => y.date === x.key); return a ? Object.assign({}, x, { photos: a.photos || [] }) : x; })
+      .concat((dyn || []).filter((a) => !ACTIVITIES.some((x) => x.key === a.date)).map((a) => ({ key: a.date, label: a.date.replace(/-/g, '.'), type: a.type, title: a.title, text: '', photos: a.photos || [] })))
       .sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
     if (!A.length) return;
     $('acts').innerHTML = A.map((a) => `
