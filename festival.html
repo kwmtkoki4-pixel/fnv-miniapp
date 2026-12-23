@@ -139,7 +139,7 @@ html{scroll-behavior:smooth}
   </main>
 </div>
 
-<script src="js/config.js?v=20261209c"></script>
+<script src="js/config.js?v=20261223a"></script>
 <script>
 (function () {
   const C = window.FNV_CONFIG;
@@ -212,7 +212,7 @@ html{scroll-behavior:smooth}
         <div class="nw-body">${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}${esc(n.body).replace(/\n/g, '<br>')}</div>
       </details>`).join('') : '<p class="skel">進捗はここでお知らせします。</p>';
     renderActs(D.activities);
-    if (D.members) $('joinText').textContent = `いま${D.members}名のメンバーが動いています。まずは交流会で、どんな人がいるのか見に来てください。会員でなくても、1人でも参加できます。`;
+    if (D.members >= (C.SHOW_MEMBERS_FROM || 0)) $('joinText').textContent = `いま${D.members}名のメンバーが動いています。まずは交流会で、どんな人がいるのか見に来てください。会員でなくても、1人でも参加できます。`;
     const L = D.links || {};
     const names = { LP: 'FNVとは', Instagram: 'Instagram', X: 'X', 'ポッドキャスト': 'ポッドキャスト' };
     const keys = Object.keys(names).filter((k) => L[k]);

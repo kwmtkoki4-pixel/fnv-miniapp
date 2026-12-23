@@ -16,5 +16,10 @@ window.FNV_CONFIG = {
 
   // 第1弾の祭り（カウントダウン用）
   FESTIVAL_DATE: '2027-09-25',
-  FESTIVAL_NAME: 'Fukuoka New Vintage'
+  FESTIVAL_NAME: 'Fukuoka New Vintage',
+
+  // 人数の目標。新しいGASでは「設定」シートの値が優先される
+  GOAL: { count: 38, date: '2027-06-15', perMember: 3 },
+  // 祭りページの「いま◯名のメンバーが動いています」は、この人数になるまで出さない
+  SHOW_MEMBERS_FROM: 10
 };

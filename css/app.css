@@ -336,3 +336,42 @@ button.tile.accent{color:#fff}
 .eng-pt small{font-size:11px;color:var(--sub);margin-left:2px}
 .counts.five{grid-template-columns:repeat(5,1fr)}
 .cand{margin:0;background:#fff6dc;color:var(--gold-d);font-size:12px;font-weight:700;border-radius:6px;padding:6px 10px}
+
+/* 連れてくる人（ゲスト） */
+.guest{display:flex;flex-direction:column;gap:10px}
+.guest-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:700}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:44px;height:44px;border-radius:50%;border:1px solid currentColor;background:transparent;color:inherit;font-size:20px;line-height:1}
+.stepper button:disabled{opacity:.35}
+.stepper .num{font-size:28px;min-width:30px;text-align:center}
+.stepper small{font-size:12px;margin-right:6px}
+.guest-line{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:8px 8px 8px 14px}
+.rsvp.dark .guest-line{border-color:var(--night3)}
+.btn.sm{min-height:44px;padding:0 16px;font-size:13px;flex-shrink:0}
+
+/* 目標と、自分が誘った人数 */
+.goal h2 .num{font-size:34px;color:var(--ember-d);margin:0 3px}
+.bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;min-width:10px;border-radius:999px;background:var(--ember-d)}
+.block .sub{margin:0}
+.block h2.sm{font-size:16px}
+.mine{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.mine>div{background:var(--day);border-radius:6px;padding:10px 12px}
+.mine small{display:block;font-size:11px;color:var(--sub);margin-bottom:4px}
+.mine .num{font-size:28px}
+.mine span{font-size:12px;margin-left:3px}
+
+/* その先の日程 */
+.next-more{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:12px;color:var(--lav2);border-top:1px solid var(--night3);padding-top:6px;margin-bottom:-8px}
+.next-more b{color:var(--day);margin-left:4px}
+.later ul{list-style:none;margin:0 0 6px;padding:0}
+.later li{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13px}
+.later .num{font-size:22px;min-width:58px}
+
+.counts.six{grid-template-columns:repeat(6,1fr)}
+.counts.six .num{font-size:22px}
+.counts.six small{font-size:10px;white-space:nowrap}
+
+/* 前回の表示を先に出しているとき */
+.sync{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:15;background:rgba(19,18,42,.86);color:var(--day);font-size:11px;padding:5px 14px;border-radius:999px;border:0;white-space:nowrap}
+.sync.err-s{min-height:40px;background:var(--ember-d);font-weight:700}

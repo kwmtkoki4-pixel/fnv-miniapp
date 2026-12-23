@@ -16,7 +16,10 @@
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
 
   let S = { me: null, members: [], events: [], archive: [], news: [], demo: false };
-  let ui = { confirming: null, busy: false, preview: null, query: '' };
+  let ui = { confirming: null, busy: false, preview: null, query: '', guest: null };
+  // GASの版。古い版のときは、保存できない項目を画面に出さない
+  const verNo = () => Number(String(S.ver || '').replace(/^v/, '')) || 0;
+  const hasGuests = () => verNo() >= 8;
 
   // ---------- 小物 ----------
   function esc(s) {
@@ -70,6 +73,7 @@
     const locked = a === 'yes';
     const isClosed = closed(ev);
     const confirming = ui.confirming === ev.eventId;
+    const editing = !confirming && ui.guest && ui.guest.ev === ev.eventId;
     const btn = (key) => {
       const on = a === key;
       const dis = ui.busy || isClosed || (locked && key !== 'yes');
@@ -85,13 +89,68 @@
       ${confirming ? `
         <div class="confirm">
           <p><b>「参加」で確定しますか？</b><br>確定すると、あとから変更できません。</p>
+          ${hasGuests() ? guestPicker('一緒に来る人は？') : ''}
           <div class="confirm-btns">
             <button class="btn primary" data-act="confirmYes" data-ev="${esc(ev.eventId)}" ${ui.busy ? 'disabled' : ''}>参加で確定</button>
             <button class="btn ghost" data-act="cancelYes">戻る</button>
           </div>
         </div>` : `<div class="rs-row">${btn('yes')}${btn('maybe')}${btn('no')}</div>`}
+      ${locked && hasGuests() ? (editing ? `
+        <div class="confirm">
+          ${guestPicker('一緒に来る人')}
+          <div class="confirm-btns">
+            <button class="btn primary" data-act="saveGuests" data-ev="${esc(ev.eventId)}" ${ui.busy ? 'disabled' : ''}>保存する</button>
+            <button class="btn ghost" data-act="cancelGuests">戻る</button>
+          </div>
+        </div>` : guestLine(ev, isClosed)) : ''}
       ${msg && !confirming ? `<p class="rs-msg">${msg}</p>` : ''}
     </div>`;
+  }
+
+  // 連れてくる人（ゲスト）の人数と名前
+  function guestPicker(label) {
+    const g = ui.guest || { count: 0, names: '' };
+    return `
+    <div class="guest">
+      <div class="guest-row"><span>${label}</span>
+        <span class="stepper"><button type="button" data-act="guestMinus" aria-label="1人減らす" ${g.count <= 0 ? 'disabled' : ''}>−</button><b class="num" aria-live="polite">${g.count}</b><small>名</small><button type="button" data-act="guestPlus" aria-label="1人増やす" ${g.count >= 9 ? 'disabled' : ''}>＋</button></span>
+      </div>
+      ${g.count > 0 ? `<label class="field"><span>お名前 <i>わかれば</i></span><input id="g_names" value="${esc(g.names)}" placeholder="例：田中さん（飲食店経営）" maxlength="200"></label>
+      <p class="rs-msg">お名前は運営だけに見えます。</p>` : '<p class="rs-msg">会員でない方も一緒に来られます。人数は締切まで変えられます。</p>'}
+    </div>`;
+  }
+  function guestLine(ev, isClosed) {
+    const g = ev.myGuests || { count: 0, names: '' };
+    const text = g.count ? `一緒に来る人 <b>${g.count}名</b>${g.names ? `<br><small>${esc(g.names)}</small>` : ''}` : '一緒に来る人はまだいません';
+    return `<div class="guest-line"><span>${text}</span>${isClosed ? '' : `<button class="btn ghost sm" data-act="editGuests" data-ev="${esc(ev.eventId)}">${g.count ? '変更' : '＋ 追加'}</button>`}</div>`;
+  }
+  const headcount = (ev) => `${Number(ev.yesCount || 0)}名${ev.guestCount ? `＋ゲスト${ev.guestCount}名` : ''}`;
+
+  // 人数の目標と、自分が誘った人数
+  const goalOf = () => (S.goal === undefined ? C.GOAL : S.goal);
+  function myInvites() {
+    const g = goalOf();
+    const joined = Number(S.me.inviteCount || 0);
+    const guests = S.me.guestCount;
+    return `
+      <div class="mine">
+        ${guests === undefined ? '' : `<div><small>交流会に誘った人</small><b class="num">${Number(guests)}</b><span>名</span></div>`}
+        <div><small>紹介で入会した人</small><b class="num">${joined}</b><span>名</span></div>
+      </div>
+      ${guests !== undefined && g && g.perMember ? `<p class="sub">目安は、${g.date ? `${parseDate(g.date).getMonth() + 1}月までに` : ''}交流会へ<b>${g.perMember}名</b>です。</p>` : ''}`;
+  }
+  function goalBlock() {
+    const g = goalOf();
+    if (!g || !g.count) return '';
+    const n = S.members.length, left = Math.max(g.count - n, 0);
+    return `
+      <section class="block goal">
+        <div class="eyebrow">GOAL</div>
+        <h2>${left ? `${g.count}名まで、あと<span class="num">${left}</span>名` : `${g.count}名に届きました！`}</h2>
+        <div class="bar" role="img" aria-label="${g.count}名のうち${n}名"><span style="width:${Math.min(100, Math.round(n / g.count * 100))}%"></span></div>
+        <p class="sub">いま${n}名${g.date ? `。${mdw(g.date)}の交流会までの目標です` : ''}</p>
+        ${myInvites()}
+      </section>`;
   }
 
   // ---------- 画面 ----------
@@ -114,6 +173,7 @@
     // 次回 = 回答を受け付けているいちばん近いイベント（なければ日程が決まっている直近のもの）
     const dated = S.events.filter((e) => e.date);
     const next = dated.find((e) => !closed(e)) || dated[0];
+    const after = next ? dated.filter((e) => e.date > next.date) : [];
     const fest = daysLeft(C.FESTIVAL_DATE);
     return `${demoBar()}
     <header class="hero">
@@ -133,6 +193,7 @@
         </a>
         <div class="next-foot"><span>締切 <b>${next.deadline ? mdw(next.deadline) : '—'}</b></span><span>知人を誘っての参加も大歓迎</span></div>
         ${rsvp(next, true)}
+        ${after.length ? `<a href="#events" class="next-more"><span>その先の日程 <b>${after.slice(0, 3).map((e) => mdw(e.date)).join('、')}</b></span><span aria-hidden="true">→</span></a>` : ''}
       </section>` : '<section class="empty">次の予定は準備中です。決まりしだいお知らせします。</section>'}
 
       <div class="tiles">
@@ -142,12 +203,14 @@
         <button class="tile accent" data-act="invite"><span class="eyebrow">INVITE</span><b>仲間を誘う</b><small>招待リンクを送る</small></button>
       </div>
 
+      ${goalBlock()}
+
       <section class="progress">
         <div class="sec-head"><div><span class="eyebrow">PROGRESS</span><h2>祭りの進捗</h2></div>${S.news.length ? '<a href="#news" class="link">すべて見る</a>' : ''}</div>
         ${S.news.length ? S.news.slice(0, 2).map(newsCard).join('') : '<p class="sub">進捗はここでお知らせします。</p>'}
       </section>
 
-      ${S.archive.length ? `<a href="#archive" class="arch-link"><span><span class="eyebrow">ARCHIVE</span><b>過去のイベント</b><small>${esc(S.archive[0].title)} ほか${S.archive.length}件</small></span><span aria-hidden="true">→</span></a>` : ''}
+      ${S.archive.length ? `<a href="#archive" class="arch-link"><span><span class="eyebrow">ARCHIVE</span><b>過去のイベント</b><small>${esc(S.archive[0].title)}${S.archive.length > 1 ? ` ほか${S.archive.length - 1}件` : ''}</small></span><span aria-hidden="true">→</span></a>` : ''}
     </main>`;
   }
 
@@ -181,7 +244,7 @@
     <main class="main">
       ${S.archive.length ? S.archive.map((ev) => `
       <article class="event arch">
-        <div class="ev-head"><span class="eyebrow">${esc(ev.type || 'イベント')}</span><span class="pill">参加 ${Number(ev.yesCount || 0)}名</span></div>
+        <div class="ev-head"><span class="eyebrow">${esc(ev.type || 'イベント')}</span></div>
         <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${ev.date.slice(0, 4)}年・${wday(ev.date)}</span></div>
         <h2>${esc(ev.title)}</h2>
         ${ev.photos && ev.photos.length ? `<div class="photos">${ev.photos.map((u) => `<button data-act="zoom" data-src="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
@@ -199,11 +262,18 @@
   function openInvite() {
     openSheet('仲間を誘う', `
       <section><div class="eyebrow dk">INVITE</div><h2 class="sheet-h">仲間を誘う</h2>
-        <p>FNVの公式LINEの友だち追加リンクを、LINEで友だちに送れます。登録するときに紹介者の欄にあなたの名前を入れてもらうと、紹介した人として数えられます。</p></section>
+        <p>FNVの公式LINEの友だち追加リンクを、LINEで友だちに送れます。登録するときに紹介者の欄に「${esc(S.me.name)}」と入れてもらうと、紹介した人として数えられます。</p></section>
+      ${inviteDates()}
       <section><div class="eyebrow dk">送るメッセージ</div><p class="preview">${para(inviteText())}</p></section>
       <button class="btn primary wide" data-act="shareInvite">LINEで友だちに送る</button>
       <button class="btn outline" data-act="copyInvite">リンクだけコピー</button>
-      <p class="sub center">これまでに紹介した人 <b class="num">${Number(S.me.inviteCount || 0)}</b> 名</p>`);
+      <p class="sub center">紹介で入会した人 <b class="num">${Number(S.me.inviteCount || 0)}</b> 名</p>`);
+  }
+  // 声をかけるときに伝える日程（送る文そのものは変えない）
+  function inviteDates() {
+    const d = S.events.filter((e) => e.date).slice(0, 3);
+    if (!d.length) return '';
+    return `<section><div class="eyebrow dk">これからの交流会</div><p><b>${d.map((e) => mdw(e.date)).join('、')}</b>${d.length > 1 ? '<br>直近の日が難しい人には、その次の日を伝えてください。' : ''}</p></section>`;
   }
   async function shareInvite() {
     const text = inviteText();
@@ -223,6 +293,10 @@
   }
 
   function viewEvents() {
+    // 出欠を取るのは直近の2回まで（＋日程未定のもの）。その先は日程だけ並べる
+    const dated = S.events.filter((e) => e.date);
+    const cards = dated.slice(0, 2).concat(S.events.filter((e) => !e.date));
+    const later = dated.slice(2);
     return `${demoBar()}
     <header class="pagehead"><span class="eyebrow">EVENTS</span><h1>告知と出欠</h1></header>
     <main class="main">
@@ -235,7 +309,7 @@
           <li>参加にした後に行けなくなったら、<b>運営に直接ご連絡</b>ください</li>
         </ol>
       </section>
-      ${S.events.length ? S.events.map((ev, i) => `
+      ${cards.length ? cards.map((ev, i) => `
       <article class="event">
         <div class="ev-head"><span class="eyebrow">${i === 0 ? '<span class="new">NEW</span>' : ''}${esc(ev.type || 'イベント')}</span>${!ev.date ? '<span class="pill">日程調整中</span>' : ev.myAnswer ? `<span class="pill a-${ev.myAnswer}">${ANS[ev.myAnswer]}</span>` : '<span class="pill warn">未回答</span>'}</div>
         <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${wday(ev.date)}</span></div>
@@ -244,10 +318,17 @@
         ${ev.note ? `<p class="note">${esc(ev.note).replace(/\n/g, '<br>')}</p>` : ''}
         ${ev.date ? `<div class="ev-meta">
           <div><small>回答締切</small><b>${ev.deadline ? mdw(ev.deadline) + ' 23:59' : '—'}</b></div>
-          <div class="right">${ev.deadline && !closed(ev) ? `<span class="warn-t">あと ${daysLeft(ev.deadline)}日</span>` : ''}<small>参加予定 ${Number(ev.yesCount || 0)}名</small></div>
+          <div class="right">${ev.deadline && !closed(ev) ? `<span class="warn-t">あと ${daysLeft(ev.deadline)}日</span>` : ''}<small>参加予定 ${headcount(ev)}</small></div>
         </div>` : ''}
         ${rsvp(ev, false)}
       </article>`).join('') : '<section class="empty">次の予定は準備中です。</section>'}
+      ${later.length ? `
+      <section class="block later">
+        <div class="eyebrow">SCHEDULE</div>
+        <h2>その先の日程</h2>
+        <ul>${later.map((ev) => `<li><b class="num">${md(ev.date)}</b><span>${wday(ev.date)}</span><span>${esc(ev.title)}</span></li>`).join('')}</ul>
+        <p class="sub">出欠は、開催が近づくとここで回答できます。日程は変わることがあります。</p>
+      </section>` : ''}
       ${S.archive.length ? `<a href="#archive" class="arch-link"><span><span class="eyebrow">ARCHIVE</span><b>過去のイベント</b><small>写真とレポート ${S.archive.length}件</small></span><span aria-hidden="true">→</span></a>` : ''}
     </main>`;
   }
@@ -296,7 +377,7 @@
       <section class="block">
         <div class="eyebrow">INVITE</div>
         <h2>仲間を誘う</h2>
-        <p class="sub">これまでに紹介した人 <b class="num">${Number(me.inviteCount || 0)}</b> 名</p>
+        ${myInvites()}
         <button class="btn primary" data-act="invite">招待リンクを送る</button>
       </section>
       <section class="block soft">
@@ -374,33 +455,43 @@
     const A = (S.admin && S.admin.events) || [];
     const t = ymdOf(new Date());
     const from = ymdOf(new Date(Date.now() - 30 * 86400000));
-    const recent = A.filter((ev) => ev.date >= from);
-    const older = A.filter((ev) => ev.date < from).reverse();
+    const coming = A.filter((ev) => ev.date >= t);
+    const recent = A.filter((ev) => ev.date >= from && ev.date < t).concat(coming.slice(0, 2), A.filter((ev) => !ev.date));
+    const later = coming.slice(2);
+    const older = A.filter((ev) => ev.date && ev.date < from).reverse();
     const N = (S.admin && S.admin.news) || [];
     const list = (label, cls, names) => `
       <details class="who ${cls}"${cls === 'none' && names.length ? ' open' : ''}>
         <summary><span>${label}</span><b>${names.length}</b></summary>
         <p>${names.length ? names.map(esc).join('、') : 'なし'}</p>
       </details>`;
+    const guestList = (ev) => `
+      <details class="who guest"${ev.guests.length ? ' open' : ''}>
+        <summary><span>ゲスト（連れてくる人）</span><b>${ev.guestCount}</b></summary>
+        <p>${ev.guests.length ? ev.guests.map((g) => `${esc(g.by)}さんが${g.count}名${g.names ? `：${esc(g.names)}` : ''}`).join('<br>') : 'なし'}</p>
+      </details>`;
     return `${demoBar()}
     <header class="pagehead"><span class="eyebrow">ADMIN</span><h1>運営</h1><p>運営メンバーだけに表示されています。出欠の確認とイベントの追加ができます。</p></header>
     <main class="main">
       <div class="adm-btns"><a href="#admin/new" class="btn primary">＋ イベント</a><a href="#admin/news/new" class="btn primary">＋ 祭りの進捗</a></div>
       ${recent.length ? recent.map((ev) => `
-      <article class="event adm${ev.date < t ? ' past' : ''}">
-        <div class="ev-head"><span class="eyebrow">${esc(ev.type || 'イベント')}${ev.date < t ? '・終了' : ''}</span>${ev.published ? '<span class="pill a-yes">公開中</span>' : '<span class="pill">非公開</span>'}</div>
+      <article class="event adm${ev.date && ev.date < t ? ' past' : ''}">
+        <div class="ev-head"><span class="eyebrow">${esc(ev.type || 'イベント')}${ev.date && ev.date < t ? '・終了' : ''}</span>${ev.published ? '<span class="pill a-yes">公開中</span>' : '<span class="pill">非公開</span>'}</div>
         <div class="ev-date"><span class="num big">${md(ev.date)}</span><span>${wday(ev.date)}</span></div>
         <h2>${esc(ev.title)}</h2>
         <p class="sub">${[ev.start, ev.venue].filter(Boolean).map(esc).join(' ／ ')}${ev.deadline ? `<br>回答締切 ${mdw(ev.deadline)}` : ''}</p>
-        <div class="counts">
+        <div class="counts${ev.guests ? ' five' : ''}">
           <div><b class="num">${ev.yes.length}</b><small>参加</small></div>
+          ${ev.guests ? `<div><b class="num">${ev.guestCount}</b><small>ゲスト</small></div>` : ''}
           <div><b class="num">${ev.maybe.length}</b><small>未定</small></div>
           <div><b class="num">${ev.no.length}</b><small>不参加</small></div>
           <div class="warn"><b class="num">${ev.none.length}</b><small>未回答</small></div>
         </div>
-        ${list('参加', 'yes', ev.yes)}${list('未定', 'maybe', ev.maybe)}${list('不参加', 'no', ev.no)}${list('未回答', 'none', ev.none)}
-        <a href="#admin/${encodeURIComponent(ev.eventId)}" class="btn outline">${ev.date < t ? '写真・レポートを編集' : '編集する'}</a>
+        ${list('参加', 'yes', ev.yes)}${ev.guests ? guestList(ev) : ''}${list('未定', 'maybe', ev.maybe)}${list('不参加', 'no', ev.no)}${list('未回答', 'none', ev.none)}
+        <a href="#admin/${encodeURIComponent(ev.eventId)}" class="btn outline">${ev.date && ev.date < t ? '写真・レポートを編集' : '編集する'}</a>
       </article>`).join('') : '<section class="empty">直近のイベントはありません。</section>'}
+      ${later.length ? `<details class="who"><summary><span>その先のイベント</span><b>${later.length}</b></summary>
+        <ul class="adm-list">${later.map((ev) => `<li><a href="#admin/${encodeURIComponent(ev.eventId)}"><span class="num">${ev.date.replace(/-/g, '.')}</span>${esc(ev.title)}${ev.published ? '' : '<span class="pill">非公開</span>'}</a></li>`).join('')}</ul></details>` : ''}
       ${older.length ? `<details class="who"><summary><span>それより前のイベント</span><b>${older.length}</b></summary>
         <ul class="adm-list">${older.map((ev) => `<li><a href="#admin/${encodeURIComponent(ev.eventId)}"><span class="num">${ev.date.replace(/-/g, '.')}</span>${esc(ev.title)}</a></li>`).join('')}</ul></details>` : ''}
       <a href="#admin/members" class="arch-link"><span><span class="eyebrow">ENGAGEMENT</span><b>メンバーの関わり</b><small>参加回数・回答の早さ・紹介・ポイント</small></span><span aria-hidden="true">→</span></a>
@@ -454,7 +545,7 @@
       if (!event.title || !event.date) { err.textContent = 'タイトルと開催日を入力してください'; err.hidden = false; return; }
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '保存中…';
       try {
-        S = await API.call('adminSaveEvent', { event });
+        take(await API.call('adminSaveEvent', { event }));
         toast(event.eventId ? 'イベントを保存しました' : 'イベントを追加しました');
         location.hash = '#admin';
       } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; btn.textContent = '保存する'; }
@@ -491,9 +582,10 @@
   }
 
   // ---------- 運営: メンバーの関わり ----------
-  const SORTS = { points: 'ポイント', yes: '参加の回答', invites: '紹介人数', none: '未回答', lead: '回答の早さ', rank: 'ランク' };
+  const SORTS = { points: 'ポイント', yes: '参加の回答', guests: '誘ったゲスト', invites: '紹介人数', none: '未回答', lead: '回答の早さ', rank: 'ランク' };
   function viewAdminMembers() {
     const list = ((S.admin && S.admin.members) || []).slice();
+    const miss = (S.admin && S.admin.unmatched) || [];
     const k = ui.msort || 'points';
     const val = (m) => k === 'lead' ? (m.leadDays == null ? -99 : m.leadDays) : k === 'rank' ? rankLv(m.rank) : Number(m[k] || 0);
     list.sort((a, b) => val(b) - val(a) || rankLv(b.rank) - rankLv(a.rank));
@@ -502,6 +594,7 @@
     <header class="pagehead"><a href="#admin" class="back">← 運営へ戻る</a><span class="eyebrow">ENGAGEMENT</span><h1>メンバーの関わり</h1><p>運営だけに表示されています。ランク見直しの材料にしてください。</p></header>
     <main class="main">
       <label class="field"><span>並び替え</span><select id="msort">${Object.keys(SORTS).map((x) => `<option value="${x}"${x === k ? ' selected' : ''}>${SORTS[x]}の多い順</option>`).join('')}</select></label>
+      ${miss.length ? `<section class="block"><h2 class="sm">紹介者の名前が合っていない人</h2><p class="sub">${miss.map((m) => `${esc(m.name)}さん（紹介者「${esc(m.referrer)}」）`).join('<br>')}</p><p class="sub">紹介した人の数に入っていません。「メンバー」シートの紹介者を、メンバー一覧の氏名と同じ書き方に直すと入ります。</p></section>` : ''}
       ${list.length ? list.map((m) => `
       <article class="eng">
         <div class="eng-head">
@@ -510,8 +603,8 @@
           <div class="eng-pt"><b class="num">${Number(m.points || 0)}</b><small>pt</small></div>
         </div>
         ${m.candidate ? `<p class="cand">「${esc(m.candidate)}」へのランクアップ候補です</p>` : ''}
-        <div class="counts five">
-          ${stat(m.yes, '参加')}${stat(m.maybe, '未定')}${stat(m.no, '不参加')}${stat(m.none, '未回答', m.none > 0)}${stat(m.invites, '紹介')}
+        <div class="counts ${m.guests === undefined ? 'five' : 'six'}">
+          ${stat(m.yes, '参加')}${m.guests === undefined ? '' : stat(m.guests, 'ゲスト')}${stat(m.maybe, '未定')}${stat(m.no, '不参加')}${stat(m.none, '未回答', m.none > 0)}${stat(m.invites, '紹介')}
         </div>
         <p class="sub">${m.leadDays == null ? 'まだ回答はありません' : `回答は平均で締切の <b>${m.leadDays}日前</b>`}${m.lastYes ? `　最後の参加 ${md(m.lastYes)}` : ''}<br>ポイント内訳：自動 ${Number(m.autoPoints || 0)}／手入力 ${Number(m.manualPoints || 0)}</p>
       </article>`).join('') : '<section class="empty">まだメンバーがいません。</section>'}
@@ -520,7 +613,7 @@
         <ul class="ways">
           <li>数字は、登録してから締切が来たイベントだけで数えています</li>
           <li>「参加」は出欠の回答です。当日来たかどうかは、チェックイン機能を入れると分かるようになります</li>
-          <li>ポイントは「自動」と「手入力」の合計です。自動分は、この画面を開くたびにスプレッドシートの「ポイント（自動）」シートへ書き出されます</li>
+          <li>ポイントは「自動」と「手入力」の合計です。自動分は、運営タブを開いたときにスプレッドシートの「ポイント（自動）」シートへ書き出されます</li>
           <li>何に何点つけるかは「ポイントルール」シートで変えられます（0にするとそのルールは止まります）。変えると過去の分も新しい点数で計算し直します</li>
           <li>担当チームや無断欠席などは「ポイント記録」シートに、日付・氏名・内容・ポイントを書いてください</li>
           <li>ランクは自動では変わりません。候補を見て、メンバーシートの「ランク」を変えてください</li>
@@ -560,7 +653,7 @@
       if (!news.title || !news.date) { err.textContent = '日付とタイトルを入力してください'; err.hidden = false; return; }
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '保存中…';
       try {
-        S = await API.call('adminSaveNews', { news });
+        take(await API.call('adminSaveNews', { news }));
         toast(news.id ? '投稿を保存しました' : '投稿しました');
         location.hash = '#admin';
       } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; btn.textContent = '保存する'; }
@@ -598,7 +691,34 @@
 
   // ---------- 描画とルーティング ----------
   function route() { return (location.hash || '#home').slice(1); }
+  function loading(msg) { return `<div class="boot"><img src="assets/icon.png" alt="" width="72" height="72"><p>${msg}</p></div>`; }
+  // 運営の一覧は、運営タブを開いたときだけ読む
+  async function loadAdmin() {
+    if (ui.adminLoading) return;
+    ui.adminLoading = true;
+    try {
+      if (boot) await boot;
+      if (!S.admin) take(await API.call('admin'));
+    } catch (e) { toast(e.message); location.hash = '#home'; }
+    finally { ui.adminLoading = false; render(); }
+  }
   function render() {
+    const at = route();
+    if (S.me && S.me.isAdmin && at.indexOf('admin') === 0 && !S.admin) { $app.innerHTML = loading('運営の情報を読み込み中…') + nav('admin'); loadAdmin(); return; }
+    if (S.stale && at === 'profile') { $app.innerHTML = loading('読み込み中…'); return; }
+    draw();
+    if (S.stale) $app.insertAdjacentHTML('beforeend', S.syncError
+      ? '<button class="sync err-s" data-act="reload">前回の表示です。タップして読み込み直す</button>'
+      : '<div class="sync">最新の情報に更新中…</div>');
+  }
+  // 裏で最新に入れ替わったときも、入力中の欄からカーソルを外さない
+  function rerender() {
+    const a = document.activeElement, id = a && a.id, pos = a && a.selectionStart;
+    render();
+    const b = id && document.getElementById(id);
+    if (b) { b.focus(); try { b.setSelectionRange(pos, pos); } catch (e) {} }
+  }
+  function draw() {
     if (!S.me) { $app.innerHTML = viewProfile(true); bindForm(true); return; }
     const r = route();
     if (r === 'admin/members' && S.me.isAdmin) {
@@ -660,7 +780,7 @@
       if (miss.length) { err.textContent = `${miss.join('、')}を入力してください`; err.hidden = false; return; }
       ui.busy = true; f.querySelector('button[type=submit]').disabled = true;
       try {
-        S = await API.call('saveProfile', { profile, pictureUrl: (API.lineProfile() || {}).pictureUrl || '', photoData });
+        take(await API.call('saveProfile', { profile, pictureUrl: (API.lineProfile() || {}).pictureUrl || '', photoData }));
         toast(first ? '登録しました。ようこそFNVへ！' : 'プロフィールを保存しました');
         location.hash = first ? '#home' : '#me';
       } catch (ex) {
@@ -695,12 +815,23 @@
   }
 
   async function sendAnswer(eventId, answer) {
+    const guests = answer === 'yes' && ui.guest ? { count: ui.guest.count, names: ui.guest.names } : undefined;
     ui.busy = true; render();
     try {
-      S = await API.call('answer', { eventId, answer });
+      take(await API.call('answer', { eventId, answer, guests }));
       toast(`「${ANS[answer]}」で回答しました`);
     } catch (e) { toast(e.message); }
-    finally { ui.busy = false; ui.confirming = null; render(); }
+    finally { ui.busy = false; ui.confirming = null; ui.guest = null; render(); }
+  }
+  async function sendGuests(eventId) {
+    const guests = { count: ui.guest.count, names: ui.guest.names };
+    ui.busy = true; render();
+    try {
+      take(await API.call('setGuests', { eventId, guests }));
+      ui.guest = null;
+      toast(guests.count ? `一緒に来る人を${guests.count}名にしました` : '一緒に来る人を0名にしました');
+    } catch (e) { toast(e.message); }
+    finally { ui.busy = false; render(); }
   }
 
   document.addEventListener('click', (e) => {
@@ -708,10 +839,15 @@
     if (!el) return;
     const act = el.dataset.act;
     if (act === 'answer') {
-      if (el.dataset.ans === 'yes') { ui.confirming = el.dataset.ev; render(); }
+      if (el.dataset.ans === 'yes') { if (S.events.some((x) => x.eventId === el.dataset.ev && x.myAnswer === 'yes')) return; ui.confirming = el.dataset.ev; ui.guest = { ev: '', count: 0, names: '' }; render(); }
       else sendAnswer(el.dataset.ev, el.dataset.ans);
     } else if (act === 'confirmYes') sendAnswer(el.dataset.ev, 'yes');
-    else if (act === 'cancelYes') { ui.confirming = null; render(); }
+    else if (act === 'cancelYes') { ui.confirming = null; ui.guest = null; render(); }
+    else if (act === 'guestPlus' || act === 'guestMinus') { if (ui.guest) { ui.guest.count = Math.max(0, Math.min(9, ui.guest.count + (act === 'guestPlus' ? 1 : -1))); render(); } }
+    else if (act === 'editGuests') { const ev = S.events.find((x) => x.eventId === el.dataset.ev); const g = (ev && ev.myGuests) || {}; ui.confirming = null; ui.guest = { ev: el.dataset.ev, count: Number(g.count || 0), names: g.names || '' }; render(); }
+    else if (act === 'cancelGuests') { ui.guest = null; render(); }
+    else if (act === 'saveGuests') sendGuests(el.dataset.ev);
+    else if (act === 'reload') location.reload();
     else if (act === 'openMember') openMember(el.dataset.id);
     else if (act === 'closeSheet') closeSheet();
     else if (act === 'invite') openInvite();
@@ -720,19 +856,58 @@
     else if (act === 'openNews') openNews(el.dataset.id);
     else if (act === 'zoom') openSheet('写真', `<img class="sheet-img full" src="${esc(el.dataset.src)}" alt="">`);
   });
+  document.addEventListener('input', (e) => { if (e.target.id === 'g_names' && ui.guest) ui.guest.names = e.target.value; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$sheet.hidden) closeSheet(); });
-  window.addEventListener('hashchange', () => { ui.preview = null; ui.confirming = null; render(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { ui.preview = null; ui.confirming = null; ui.guest = null; render(); window.scrollTo(0, 0); });
 
   // サーバーが古い版でも画面が止まらないよう、足りない項目を空で補う
   function fill(d) { return Object.assign({ members: [], events: [], archive: [], news: [] }, d); }
   const rawCall = API.call;
-  API.call = async (a, d) => fill(await rawCall(a, d));
+  // 運営の保存以外は軽い返事（lite）でもらう。古いGASは lite を無視するだけで、今までどおり動く
+  const LITE = ['bootstrap', 'saveProfile', 'answer', 'setGuests'];
+  let sent = 0, taken = 0;
+  API.call = async (a, d) => {
+    const n = ++sent;
+    const res = fill(await rawCall(a, LITE.indexOf(a) >= 0 ? Object.assign({ lite: true }, d) : d));
+    res.seq = n;
+    return res;
+  };
+  // 返事を画面のデータにする。後から送った操作の返事がもう入っていたら、古いほうは捨てる
+  function take(d) {
+    if (d.seq < taken) return;
+    taken = d.seq; S = d; saveCache();
+  }
+
+  // 前回の表示を端末に残し、次に開いたときに先に見せる（同じLINEの人のときだけ）
+  const CACHE = 'fnv_last', CACHE_DAYS = 14;
+  function saveCache() {
+    if (S.demo) return;
+    try {
+      if (!S.me || !API.userId()) { localStorage.removeItem(CACHE); return; }
+      const data = Object.assign({}, S); delete data.admin; delete data.seq;
+      localStorage.setItem(CACHE, JSON.stringify({ user: API.userId(), at: Date.now(), data }));
+    } catch (e) { /* 残せない端末では、毎回読み込む */ }
+  }
+  function readCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE) || 'null');
+      if (c && c.data && c.data.me && c.user === API.userId() && Date.now() - c.at < CACHE_DAYS * 86400000) return fill(c.data);
+    } catch (e) {}
+    return null;
+  }
+  let boot = null;
 
   async function start() {
     try {
       await API.initLiff();
-      S = await API.call('bootstrap');
-      render();
+      const last = API.DEMO ? null : readCache();
+      boot = API.call('bootstrap').then(take);
+      if (!last) { await boot; render(); return; }
+      if (!taken) { S = last; S.stale = true; render(); }
+      try { await boot; }
+      catch (e) { if (S.stale) { S.syncError = true; rerender(); } return; }
+      finally { boot = null; }
+      rerender();
     } catch (e) {
       $app.innerHTML = `<div class="boot"><img src="assets/icon.png" alt="" width="72" height="72"><p>読み込みに失敗しました</p><small>${esc(e.message)}</small><button class="btn primary" onclick="location.reload()">もう一度読み込む</button></div>`;
     }

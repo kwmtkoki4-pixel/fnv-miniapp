@@ -7,6 +7,7 @@
 
   let idToken = null;
   let lineProfile = null;
+  let userId = '';
   // 招待リンク (?ref=xxxx) の紹介コード。ログインで画面が切り替わっても消えないよう保存しておく
   let ref = '';
   function readRef() {
@@ -33,6 +34,7 @@
     }
     readRef();
     idToken = liff.getIDToken();
+    try { userId = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) { userId = ''; }
     try { lineProfile = await liff.getProfile(); } catch (e) { lineProfile = null; }
   }
 
@@ -64,11 +66,13 @@
         { id: 'm5', name: '井上 蓮', company: '専門学校', title: '1年', bio: '福岡に残るか迷っていて、この街の面白い人に会いたかった。', interests: '映像', sns: '', photoUrl: '', rank: 'ルーキー', joinedAt: '2026.12', inviteCount: 0 }
       ],
       events: [
-        { eventId: 'e1', date: ymd(add(19)), title: 'FNV 交流会', start: '', venue: '天神（会場は個別にご連絡します）', note: '奮ってご参加ください。知り合いを誘っての参加も大歓迎です。会員以外の方もゲストとして参加できます。', deadline: ymd(add(13)), type: '交流会', yesCount: 8 },
+        { eventId: 'e1', date: ymd(add(19)), title: 'FNV 交流会', start: '', venue: '天神（会場は個別にご連絡します）', note: '奮ってご参加ください。知り合いを誘っての参加も大歓迎です。会員以外の方もゲストとして参加できます。', deadline: ymd(add(13)), type: '交流会', yesCount: 8, guestCount: 3 },
         { eventId: 'e2', date: ymd(add(33)), title: '定例会：各社プレゼンとフィードバック', start: '', venue: '天神', note: '', deadline: ymd(add(26)), type: '定例会', yesCount: 3 },
-        { eventId: 'e3', date: '', title: 'FNV 交流会（2月）', start: '', venue: '天神', note: '2月の日程は調整中です。決まりしだいお知らせします。', deadline: '', type: '交流会', yesCount: 0 }
+        { eventId: 'e3', date: ymd(add(61)), title: 'FNV 交流会', start: '', venue: '天神', note: '', deadline: ymd(add(54)), type: '交流会', yesCount: 0 },
+        { eventId: 'e4', date: ymd(add(89)), title: 'FNV 交流会', start: '', venue: '天神', note: '', deadline: ymd(add(82)), type: '交流会', yesCount: 0 }
       ],
       answers: {},
+      guests: {},
       news: [
         { id: 'n2', date: ymd(add(-2)), type: '祭りの進捗', title: '祭りの名前が「Fukuoka New Vintage」に決まりました', body: '定例会で話し合い、祭りの名前が決まりました。\n福岡の新しいヴィンテージ＝100年後に「古き良き」と言われる祭りを、いまからつくります。', image: '', published: true },
         { id: 'n1', date: ymd(add(-12)), type: '祭りの進捗', title: 'ドローンショーのシミュレーションを作りました', body: 'アクロス福岡の上空で、どのくらいの機数でどんな絵が描けるかを試せるシミュレーターができました。次回の定例会で見てもらいます。', image: '', published: true }
@@ -87,7 +91,9 @@
           const L = { yes: f.yes.slice(), maybe: f.maybe.slice(), no: f.no.slice() };
           if (mine && state.me) L[mine].push(state.me.name);
           const answered = [].concat(L.yes, L.maybe, L.no);
-          return Object.assign({ report: '', photos: [] }, e, L, { published: e.published !== false, none: all.map((m) => m.name).filter((n) => answered.indexOf(n) < 0) });
+          const g = state.guests[e.eventId];
+          const guests = (e.eventId === 'e1' ? [{ by: '中村 颯太', count: 1, names: '' }, { by: '田中 健太', count: 2, names: '佐藤さん、伊藤さん' }] : []).concat(g && g.count && state.me ? [{ by: state.me.name, count: g.count, names: g.names }] : []);
+          return Object.assign({ report: '', photos: [] }, e, L, { guests, guestCount: guests.reduce((n, x) => n + x.count, 0), published: e.published !== false, none: all.map((m) => m.name).filter((n) => answered.indexOf(n) < 0) });
         }).concat(state.archive.map((e) => Object.assign({ yes: [], maybe: [], no: [], none: [], published: true, deadline: '', note: '', start: '' }, e)))
           .sort((a, b) => a.date.localeCompare(b.date)),
         news: state.news.slice(),
@@ -96,15 +102,19 @@
           const mine = state.answers;
           return { name: m.name, photoUrl: m.photoUrl, rank: m.rank, joinedAt: m.joinedAt, events: 3,
             yes: f[0] + (m.id === 'me' ? Object.values(mine).filter((v) => v === 'yes').length : 0), maybe: f[1], no: f[2], none: f[3],
-            leadDays: f[4], lastYes: f[0] ? ymd(add(-20)) : '', invites: m.inviteCount || 0, points: f[5], autoPoints: Math.max(f[5] - 2, 0), manualPoints: Math.min(f[5], 2), candidate: f[5] >= 10 && m.rank === 'ルーキー' ? 'レギュラー' : '' };
+            leadDays: f[4], lastYes: f[0] ? ymd(add(-20)) : '', guests: f[0], invites: m.inviteCount || 0, points: f[5], autoPoints: Math.max(f[5] - 2, 0), manualPoints: Math.min(f[5], 2), candidate: f[5] >= 10 && m.rank === 'ルーキー' ? 'レギュラー' : '' };
         })
       };
     }
     function payload() {
       return {
-        me: state.me,
+        me: state.me ? Object.assign({}, state.me, { guestCount: Object.values(state.guests).reduce((n, g) => n + g.count, 0) }) : null,
         members: state.me ? state.members.concat([state.me]) : [],
-        events: state.events.filter((e) => e.published !== false).map((e) => Object.assign({}, e, { myAnswer: state.answers[e.eventId] || '' })),
+        events: state.events.filter((e) => e.published !== false).map((e) => {
+          const g = state.guests[e.eventId] || { count: 0, names: '' };
+          return Object.assign({}, e, { myAnswer: state.answers[e.eventId] || '', myGuests: g, guestCount: (e.guestCount || 0) + g.count });
+        }),
+        ver: 'v8',
         admin: state.me ? adminData() : null,
         archive: state.archive.slice(),
         news: state.news.filter((n) => n.published),
@@ -117,7 +127,7 @@
         return new Promise((resolve, reject) => setTimeout(() => {
           try {
             if (data.ref) state.ref = data.ref;
-            if (action === 'bootstrap') return resolve(payload());
+            if (action === 'bootstrap' || action === 'admin') return resolve(payload());
             if (action === 'saveProfile') {
               const p = data.profile;
               const first = !state.me;
@@ -150,9 +160,10 @@
               if (cur === 'yes') throw new Error('「参加」で確定済みのため変更できません。行けなくなった場合は運営に直接ご連絡ください。');
               state.answers[data.eventId] = data.answer;
               const ev = state.events.find((e) => e.eventId === data.eventId);
-              if (ev && data.answer === 'yes') ev.yesCount += 1;
+              if (ev && data.answer === 'yes') { ev.yesCount += 1; state.guests[data.eventId] = data.guests || { count: 0, names: '' }; }
               return resolve(payload());
             }
+            if (action === 'setGuests') { state.guests[data.eventId] = data.guests; return resolve(payload()); }
             throw new Error('unknown action');
           } catch (e) { reject(e); }
         }, 250));
@@ -165,6 +176,7 @@
     initLiff,
     call,
     lineProfile: () => lineProfile,
+    userId: () => userId,
     ref: () => ref,
     isInLine: () => !!(window.liff && liff.isInClient && liff.isInClient())
   };
