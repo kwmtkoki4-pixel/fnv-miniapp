@@ -265,7 +265,7 @@
   // ---------- 仲間を誘う ----------
   function inviteUrl() { return `https://miniapp.line.me/${C.LIFF_ID}?ref=${encodeURIComponent(S.me.inviteCode || '')}`; }
   function inviteText() {
-    return `【コミュニティ参加の招待】\n福岡で「100年続く祭り」をつくるコミュニティ、Fukuoka New Vintage（FNV）に入っています。\n毎月の交流会は、会員でなくても1人でも気軽に来られます。\nよかったら一度のぞきに来ませんか？\n\n▼公式LINE（ここから交流会に申し込めます）\n${C.FRIEND_URL || C.CONTACT_URL}`;
+    return `【コミュニティ参加の招待】\n福岡に「100年続く文化」をつくるコミュニティ、Fukuoka New Vintage（FNV）に入っています。\nその第1弾として、2027年の祭りに向けて動いています。\n毎月の交流会は、会員でなくても1人でも気軽に来られます。\nよかったら一度のぞきに来ませんか？\n\n▼公式LINE（ここから交流会に申し込めます）\n${C.FRIEND_URL || C.CONTACT_URL}`;
   }
   function openInvite() {
     openSheet('仲間を誘う', `
