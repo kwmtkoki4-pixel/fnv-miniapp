@@ -88,7 +88,7 @@
     <div class="rsvp${dark ? ' dark' : ''}">
       ${confirming ? `
         <div class="confirm">
-          <p><b>「参加」で確定しますか？</b><br>確定すると、あとから変更できません。</p>
+          <p><b>「参加」で確定しますか？</b><br>${hasGuests() ? '参加の回答は、あとから変えられません。一緒に来る人は、締切まで変えられます。' : '確定すると、あとから変更できません。'}</p>
           ${hasGuests() ? guestPicker('一緒に来る人は？') : ''}
           <div class="confirm-btns">
             <button class="btn primary" data-act="confirmYes" data-ev="${esc(ev.eventId)}" ${ui.busy ? 'disabled' : ''}>参加で確定</button>
@@ -116,7 +116,7 @@
         <span class="stepper"><button type="button" data-act="guestMinus" aria-label="1人減らす" ${g.count <= 0 ? 'disabled' : ''}>−</button><b class="num" aria-live="polite">${g.count}</b><small>名</small><button type="button" data-act="guestPlus" aria-label="1人増やす" ${g.count >= 9 ? 'disabled' : ''}>＋</button></span>
       </div>
       ${g.count > 0 ? `<label class="field"><span>お名前 <i>わかれば</i></span><input id="g_names" value="${esc(g.names)}" placeholder="例：田中さん（飲食店経営）" maxlength="200"></label>
-      <p class="rs-msg">お名前は運営だけに見えます。</p>` : '<p class="rs-msg">会員でない方も一緒に来られます。人数は締切まで変えられます。</p>'}
+      <p class="rs-msg">お名前は運営だけに見えます。</p>` : '<p class="rs-msg">会員でない方も一緒に来られます。</p>'}
     </div>`;
   }
   function guestLine(ev, isClosed) {
