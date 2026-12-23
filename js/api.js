@@ -92,7 +92,7 @@
           if (mine && state.me) L[mine].push(state.me.name);
           const answered = [].concat(L.yes, L.maybe, L.no);
           const g = state.guests[e.eventId];
-          const guests = (e.eventId === 'e1' ? [{ by: '中村 颯太', count: 1, names: '' }, { by: '田中 健太', count: 2, names: '佐藤さん、伊藤さん' }] : []).concat(g && g.count && state.me ? [{ by: state.me.name, count: g.count, names: g.names }] : []);
+          const guests = (e.eventId === 'e1' ? [{ by: '中村 颯太', count: 1, names: '' }, { by: '田中 健太', count: 2, names: '佐藤さん\n伊藤さん' }] : []).concat(g && g.count && state.me ? [{ by: state.me.name, count: g.count, names: g.names }] : []);
           return Object.assign({ report: '', photos: [] }, e, L, { guests, guestCount: guests.reduce((n, x) => n + x.count, 0), published: e.published !== false, none: all.map((m) => m.name).filter((n) => answered.indexOf(n) < 0) });
         }).concat(state.archive.map((e) => Object.assign({ yes: [], maybe: [], no: [], none: [], published: true, deadline: '', note: '', start: '' }, e)))
           .sort((a, b) => a.date.localeCompare(b.date)),

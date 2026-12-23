@@ -108,20 +108,28 @@
   }
 
   // 連れてくる人（ゲスト）の人数と名前
+  // 1人に1枠。枠の数がそのまま人数になる（名前は空欄でもよい）
+  const GUEST_MAX = 9;
+  const guestNames = (g) => String((g && g.names) || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  function guestSlots(g) {
+    const list = guestNames(g).slice(0, GUEST_MAX);
+    while (list.length < Math.min(Number((g && g.count) || 0), GUEST_MAX)) list.push('');
+    return list;
+  }
+  const guestData = () => ({ count: ui.guest.list.length, names: ui.guest.list.map((x) => x.trim()).filter(Boolean).join('\n') });
   function guestPicker(label) {
-    const g = ui.guest || { count: 0, names: '' };
+    const list = (ui.guest && ui.guest.list) || [];
     return `
     <div class="guest">
-      <div class="guest-row"><span>${label}</span>
-        <span class="stepper"><button type="button" data-act="guestMinus" aria-label="1人減らす" ${g.count <= 0 ? 'disabled' : ''}>−</button><b class="num" aria-live="polite">${g.count}</b><small>名</small><button type="button" data-act="guestPlus" aria-label="1人増やす" ${g.count >= 9 ? 'disabled' : ''}>＋</button></span>
-      </div>
-      ${g.count > 0 ? `<label class="field"><span>お名前 <i>わかれば</i></span><input id="g_names" value="${esc(g.names)}" placeholder="例：田中さん（飲食店経営）" maxlength="200"></label>
-      <p class="rs-msg">お名前は運営だけに見えます。</p>` : '<p class="rs-msg">会員でない方も一緒に来られます。</p>'}
+      <div class="guest-row"><span>${label}</span><span><b class="num" aria-live="polite">${list.length}</b> 名</span></div>
+      ${list.map((n, i) => `<div class="slot"><input id="g_name_${i}" data-guest="${i}" value="${esc(n)}" placeholder="${i === 0 ? '例：田中さん（飲食店経営）' : 'お名前'}" aria-label="${i + 1}人目のお名前" maxlength="40"><button type="button" data-act="guestDel" data-i="${i}" aria-label="${i + 1}人目の枠を消す">×</button></div>`).join('')}
+      ${list.length < GUEST_MAX ? `<button type="button" class="btn outline add" data-act="guestAdd">＋ 1人追加</button>` : ''}
+      <p class="rs-msg">${list.length ? 'お名前がまだわからない人は、空欄のままで大丈夫です。お名前は運営だけに見えます。' : '会員でない方も一緒に来られます。'}</p>
     </div>`;
   }
   function guestLine(ev, isClosed) {
     const g = ev.myGuests || { count: 0, names: '' };
-    const text = g.count ? `一緒に来る人 <b>${g.count}名</b>${g.names ? `<br><small>${esc(g.names)}</small>` : ''}` : '一緒に来る人はまだいません';
+    const text = g.count ? `一緒に来る人 <b>${g.count}名</b>${g.names ? `<br><small>${guestNames(g).map(esc).join('、')}</small>` : ''}` : '一緒に来る人はまだいません';
     return `<div class="guest-line"><span>${text}</span>${isClosed ? '' : `<button class="btn ghost sm" data-act="editGuests" data-ev="${esc(ev.eventId)}">${g.count ? '変更' : '＋ 追加'}</button>`}</div>`;
   }
   const headcount = (ev) => `${Number(ev.yesCount || 0)}名${ev.guestCount ? `＋ゲスト${ev.guestCount}名` : ''}`;
@@ -468,7 +476,7 @@
     const guestList = (ev) => `
       <details class="who guest"${ev.guests.length ? ' open' : ''}>
         <summary><span>ゲスト（連れてくる人）</span><b>${ev.guestCount}</b></summary>
-        <p>${ev.guests.length ? ev.guests.map((g) => `${esc(g.by)}さんが${g.count}名${g.names ? `：${esc(g.names)}` : ''}`).join('<br>') : 'なし'}</p>
+        <p>${ev.guests.length ? ev.guests.map((g) => `${esc(g.by)}さんが${g.count}名${g.names ? `：${guestNames(g).map(esc).join('、')}` : ''}`).join('<br>') : 'なし'}</p>
       </details>`;
     return `${demoBar()}
     <header class="pagehead"><span class="eyebrow">ADMIN</span><h1>運営</h1><p>運営メンバーだけに表示されています。出欠の確認とイベントの追加ができます。</p></header>
@@ -815,7 +823,7 @@
   }
 
   async function sendAnswer(eventId, answer) {
-    const guests = answer === 'yes' && ui.guest ? { count: ui.guest.count, names: ui.guest.names } : undefined;
+    const guests = answer === 'yes' && ui.guest ? guestData() : undefined;
     ui.busy = true; render();
     try {
       take(await API.call('answer', { eventId, answer, guests }));
@@ -824,7 +832,7 @@
     finally { ui.busy = false; ui.confirming = null; ui.guest = null; render(); }
   }
   async function sendGuests(eventId) {
-    const guests = { count: ui.guest.count, names: ui.guest.names };
+    const guests = guestData();
     ui.busy = true; render();
     try {
       take(await API.call('setGuests', { eventId, guests }));
@@ -839,12 +847,13 @@
     if (!el) return;
     const act = el.dataset.act;
     if (act === 'answer') {
-      if (el.dataset.ans === 'yes') { if (S.events.some((x) => x.eventId === el.dataset.ev && x.myAnswer === 'yes')) return; ui.confirming = el.dataset.ev; ui.guest = { ev: '', count: 0, names: '' }; render(); }
+      if (el.dataset.ans === 'yes') { if (S.events.some((x) => x.eventId === el.dataset.ev && x.myAnswer === 'yes')) return; ui.confirming = el.dataset.ev; ui.guest = { ev: '', list: [] }; render(); }
       else sendAnswer(el.dataset.ev, el.dataset.ans);
     } else if (act === 'confirmYes') sendAnswer(el.dataset.ev, 'yes');
     else if (act === 'cancelYes') { ui.confirming = null; ui.guest = null; render(); }
-    else if (act === 'guestPlus' || act === 'guestMinus') { if (ui.guest) { ui.guest.count = Math.max(0, Math.min(9, ui.guest.count + (act === 'guestPlus' ? 1 : -1))); render(); } }
-    else if (act === 'editGuests') { const ev = S.events.find((x) => x.eventId === el.dataset.ev); const g = (ev && ev.myGuests) || {}; ui.confirming = null; ui.guest = { ev: el.dataset.ev, count: Number(g.count || 0), names: g.names || '' }; render(); }
+    else if (act === 'guestAdd') { if (ui.guest && ui.guest.list.length < GUEST_MAX) { ui.guest.list.push(''); render(); const box = document.getElementById(`g_name_${ui.guest.list.length - 1}`); if (box) box.focus(); } }
+    else if (act === 'guestDel') { if (ui.guest) { ui.guest.list.splice(Number(el.dataset.i), 1); render(); } }
+    else if (act === 'editGuests') { const ev = S.events.find((x) => x.eventId === el.dataset.ev); const list = guestSlots(ev && ev.myGuests); ui.confirming = null; ui.guest = { ev: el.dataset.ev, list: list.length ? list : [''] }; render(); }
     else if (act === 'cancelGuests') { ui.guest = null; render(); }
     else if (act === 'saveGuests') sendGuests(el.dataset.ev);
     else if (act === 'reload') location.reload();
@@ -856,7 +865,7 @@
     else if (act === 'openNews') openNews(el.dataset.id);
     else if (act === 'zoom') openSheet('写真', `<img class="sheet-img full" src="${esc(el.dataset.src)}" alt="">`);
   });
-  document.addEventListener('input', (e) => { if (e.target.id === 'g_names' && ui.guest) ui.guest.names = e.target.value; });
+  document.addEventListener('input', (e) => { if (e.target.dataset.guest && ui.guest) ui.guest.list[Number(e.target.dataset.guest)] = e.target.value; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$sheet.hidden) closeSheet(); });
   window.addEventListener('hashchange', () => { ui.preview = null; ui.confirming = null; ui.guest = null; render(); window.scrollTo(0, 0); });
 

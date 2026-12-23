@@ -595,7 +595,7 @@ function referrerName(rows, ref, typed) {
 // 連れてくる人: 人数（0〜9）と、分かれば名前。名前は運営と本人にだけ見せる
 function cleanGuests(g) {
   const count = Math.max(0, Math.min(9, Math.floor(Number(g && g.count) || 0)));
-  return { count, names: count ? String((g && g.names) || '').trim().slice(0, 200) : '' };
+  return { count, names: count ? String((g && g.names) || '').trim().slice(0, 500) : '' };
 }
 function saveGuests(userId, eventId, guests) {
   const ev = table('イベント').rows.find((r) => String(r['イベントID']) === eventId);
@@ -610,7 +610,7 @@ function saveGuests(userId, eventId, guests) {
   writeRow(t, cur._row, { 'ゲスト人数': g.count, 'ゲスト名': g.names });
   const total = sumGuests(table('出欠').rows, eventId);
   notify('【FNV】' + cur['氏名'] + 'さんのゲストが' + g.count + '名に変わりました',
-    cur['氏名'] + 'さんが「' + ev['タイトル'] + '」（' + ymd(ev['開催日']) + '）に連れてくる人を' + g.count + '名にしました。（前回: ' + before + '名）' + (g.names ? '\nお名前: ' + g.names : '') + '\n現在のゲスト: ' + total + '名');
+    cur['氏名'] + 'さんが「' + ev['タイトル'] + '」（' + ymd(ev['開催日']) + '）に連れてくる人を' + g.count + '名にしました。（前回: ' + before + '名）' + (g.names ? '\nお名前: ' + g.names.replace(/\n/g, '、') : '') + '\n現在のゲスト: ' + total + '名');
 }
 
 function saveAnswer(userId, eventId, answer, guests) {
@@ -631,7 +631,7 @@ function saveAnswer(userId, eventId, answer, guests) {
   if (!cur || cur['回答'] !== label) {
     const cnt = t.rows.filter((r) => String(r['イベントID']) === eventId && r.userId !== userId && r['回答'] === '参加').length + (label === '参加' ? 1 : 0);
     notify('【FNV】' + me['氏名'] + 'さんが「' + label + '」と回答',
-      me['氏名'] + 'さんが「' + ev['タイトル'] + '」（' + ymd(ev['開催日']) + '）に「' + label + '」と回答しました。' + (cur ? '（前回: ' + cur['回答'] + '）' : '') + (g.count ? '\n連れてくる人: ' + g.count + '名' + (g.names ? '（' + g.names + '）' : '') : '') + '\n現在の参加: ' + cnt + '名／ゲスト: ' + sumGuests(table('出欠').rows, eventId) + '名');
+      me['氏名'] + 'さんが「' + ev['タイトル'] + '」（' + ymd(ev['開催日']) + '）に「' + label + '」と回答しました。' + (cur ? '（前回: ' + cur['回答'] + '）' : '') + (g.count ? '\n連れてくる人: ' + g.count + '名' + (g.names ? '（' + g.names.replace(/\n/g, '、') + '）' : '') : '') + '\n現在の参加: ' + cnt + '名／ゲスト: ' + sumGuests(table('出欠').rows, eventId) + '名');
   }
 }
 
