@@ -40,11 +40,14 @@
   function ymdOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   function avatar(m, cls) {
     return m.photoUrl
-      ? `<img class="${cls}" src="${esc(m.photoUrl)}" alt="">`
+      ? `<img class="${cls}" src="${esc(thumb(m.photoUrl))}" alt="">`
       : `<span class="${cls} ph-empty" aria-hidden="true">${esc((m.name || '?').slice(0, 1))}</span>`;
   }
 
   // ---------- 会員証 ----------
+  // 保存は大きく、一覧の表示は軽く（ドライブの写真だけ小さい版を読む）
+  function thumb(u) { return /^https:\/\/lh3\.googleusercontent\.com\/d\/[^=]+$/.test(u || '') ? u + '=w480' : u; }
+
   function memberCard(m, lvOverride) {
     const lv = lvOverride || rankLv(m.rank);
     const r = RANKS[lv - 1];
@@ -768,7 +771,7 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       try {
-        photoData = await toJpeg(file, 480, true);
+        photoData = await toJpeg(file, 1200, true);
         const cur = document.getElementById('ph_img');
         const img = document.createElement('img'); img.id = 'ph_img'; img.src = photoData; img.alt = '';
         cur.replaceWith(img);
@@ -815,7 +818,10 @@
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         }
         URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', square ? 0.85 : 0.8));
+        // 保存できる上限（約1.5MB）を超えないよう、細かい写真だけ画質を少し下げる
+        let q = square ? 0.85 : 0.8, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 1800000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+        resolve(out);
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('load')); };
       img.src = url;
