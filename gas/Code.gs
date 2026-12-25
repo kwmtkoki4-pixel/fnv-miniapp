@@ -64,7 +64,7 @@ function doGet() {
 }
 
 // 新しい版で増えたシートや列を、setup をやり直さなくても自動で足す
-const SCHEMA_VER = 'v8';
+const SCHEMA_VER = 'v9';
 const DEFAULT_ROADMAP = [
   ['2026年12月', '祭りの方向性を決める', '進行中'],
   ['2027年1〜3月', '企画・会場・協賛を固める', '予定'],
@@ -121,6 +121,7 @@ function ensureSchema() {
   PUBLIC_SETTINGS.filter((r) => have.indexOf(r[0]) < 0).forEach((r) => st.appendRow(r));
   TABLES = {};
   renameOldPhotos();
+  keepAllIcons();
   cache.put('schema', SCHEMA_VER, 21600);
 }
 
@@ -579,6 +580,7 @@ function saveProfile(userId, p, pictureUrl, photoData, ref) {
   writeRow(t, cur ? cur._row : null, obj);
   // 氏名を直した人は、写真のファイル名も合わせる
   if (cur && !photoData && cur['氏名'] !== obj['氏名']) renamePhoto(obj['写真URL'], obj['氏名'], ymd(new Date()));
+  keepIcon(userId, obj['氏名'], obj['写真URL']);
   if (!cur) notify('【FNV】新しいメンバー登録: ' + obj['氏名'] + 'さん', obj['氏名'] + 'さん（' + (obj['会社名・学校名'] || '') + '）がミニアプリに登録しました。' + (obj['紹介者'] ? '\n紹介者: ' + obj['紹介者'] : ''));
 }
 
@@ -688,6 +690,51 @@ function photoUrlFor(name, current, linePicture, photoData) {
   }
   if (current.indexOf(OWN_PHOTO) === 0) return current;
   return String(linePicture || '').slice(0, 400) || current;
+}
+// LINEのアイコンのままの人の画像も、同じフォルダに「氏名_日付_LINEアイコン.jpg」で控えておく。
+// アプリの表示は今までどおりLINEの画像を使い、控えにはリンクの公開設定を付けない（見られるのはフォルダを見られる人だけ）。
+// どのアイコンを控えたかはスクリプトプロパティ ICON_<userId> に残し、同じ画像は二度保存しない。
+const LINE_ICON = /^https:\/\/s?profile\.line-scdn\.net\//;
+function keepIcon(userId, name, url) {
+  try {
+    url = String(url || '');
+    const props = PropertiesService.getScriptProperties(), key = 'ICON_' + userId;
+    let old = null;
+    try { old = JSON.parse(props.getProperty(key) || 'null'); } catch (e) {}
+    const drop = () => { if (old && old.id) { try { DriveApp.getFileById(old.id).setTrashed(true); } catch (e) {} } };
+    const isIcon = LINE_ICON.test(url);
+    // 自分で写真を選んだ人は、その写真が入っているのでアイコンの控えは外す
+    if (!isIcon) { if (old && url.indexOf(OWN_PHOTO) === 0) { drop(); props.deleteProperty(key); } return; }
+    if (old && old.src === url) {
+      if (old.id && old.name !== name) {
+        DriveApp.getFileById(old.id).setName(iconName(name, old.ext));
+        props.setProperty(key, JSON.stringify(Object.assign(old, { name })));
+      }
+      return;
+    }
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const code = res.getResponseCode();
+    // もう無い画像（本人がアイコンを変えたなど）は、同じURLを何度も取りに行かない。前の控えは残す
+    if (code === 404 || code === 410) { if (!old) props.setProperty(key, JSON.stringify({ src: url, name })); return; }
+    if (code !== 200) return;
+    const blob = res.getBlob(), type = String(blob.getContentType() || '');
+    if (type.indexOf('image/') !== 0) return;
+    const ext = type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg';
+    const file = photoFolder().createFile(blob.setName(iconName(name, ext)));
+    drop();
+    props.setProperty(key, JSON.stringify({ src: url, id: file.getId(), name, ext }));
+  } catch (e) { console.error('icon', e); }
+}
+function iconName(name, ext) { return photoName(name, ymd(new Date())) + '_LINEアイコン' + (ext || '.jpg'); }
+// 登録済みの人の分。控えがある人は飛ばすので、何度動いても増えない
+function keepAllIcons() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+  try {
+    const all = PropertiesService.getScriptProperties().getProperties();
+    table('メンバー').rows.filter((r) => r.userId && r['氏名'] && LINE_ICON.test(String(r['写真URL'])) && !all['ICON_' + r.userId])
+      .forEach((r) => keepIcon(String(r.userId), String(r['氏名']), r['写真URL']));
+  } finally { lock.releaseLock(); }
 }
 function saveImage(dataUrl, name) {
   const m = String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
