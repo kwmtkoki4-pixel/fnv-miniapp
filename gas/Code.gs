@@ -64,7 +64,7 @@ function doGet() {
 }
 
 // 新しい版で増えたシートや列を、setup をやり直さなくても自動で足す
-const SCHEMA_VER = 'v9';
+const SCHEMA_VER = 'v10';
 const DEFAULT_ROADMAP = [
   ['2026年12月', '祭りの方向性を決める', '進行中'],
   ['2027年1〜3月', '企画・会場・協賛を固める', '予定'],
@@ -122,6 +122,7 @@ function ensureSchema() {
   TABLES = {};
   renameOldPhotos();
   keepAllIcons();
+  sortPhotos();
   cache.put('schema', SCHEMA_VER, 21600);
 }
 
@@ -517,7 +518,7 @@ function saveEvent(e) {
   const cur = e.eventId ? t.rows.find((r) => String(r['イベントID']) === String(e.eventId)) : null;
   const id = cur ? String(cur['イベントID']) : 'e' + Utilities.formatDate(new Date(), TZ, 'yyyyMMddHHmmss');
   const before = cur ? splitUrls(cur['写真URL']) : [];
-  const photos = keepOrSave(e.photos, before, id, 8);
+  const photos = keepOrSave(e.photos, before, id, 8, DIR.event);
   const rowNum = writeRow(t, cur ? cur._row : null, {
     'イベントID': id, '開催日': date, 'タイトル': title, '開始時刻': clip(e.start, 20), '場所': clip(e.venue, 80),
     '告知文': clip(e.note, 800), '回答締切': deadline, '種類': clip(e.type, 20) || 'イベント', '公開': !!e.published,
@@ -541,11 +542,11 @@ function saveNews(n) {
 }
 
 // 画像リスト: 既存のURLはそのまま、data:URL は新しく保存。外されたものはゴミ箱へ。
-function keepOrSave(list, before, prefix, max) {
+function keepOrSave(list, before, prefix, max, kind) {
   const out = [];
   (Array.isArray(list) ? list : []).slice(0, max).forEach((v, i) => {
     v = String(v || '');
-    if (v.indexOf('data:') === 0) out.push(saveImage(v, prefix + '_' + Date.now() + '_' + i));
+    if (v.indexOf('data:') === 0) out.push(saveImage(v, prefix + '_' + Date.now() + '_' + i, kind));
     else if (before.indexOf(v) >= 0) out.push(v);
   });
   before.filter((u) => out.indexOf(u) < 0).forEach(trashOwn);
@@ -684,7 +685,7 @@ function renameOldPhotos() {
 }
 function photoUrlFor(name, current, linePicture, photoData) {
   if (photoData) {
-    const url = saveImage(photoData, photoName(name, ymd(new Date())));
+    const url = saveImage(photoData, photoName(name, ymd(new Date())), DIR.profile);
     trashOwn(current);
     return url;
   }
@@ -703,8 +704,8 @@ function keepIcon(userId, name, url) {
     try { old = JSON.parse(props.getProperty(key) || 'null'); } catch (e) {}
     const drop = () => { if (old && old.id) { try { DriveApp.getFileById(old.id).setTrashed(true); } catch (e) {} } };
     const isIcon = LINE_ICON.test(url);
-    // 自分で写真を選んだ人は、その写真が入っているのでアイコンの控えは外す
-    if (!isIcon) { if (old && url.indexOf(OWN_PHOTO) === 0) { drop(); props.deleteProperty(key); } return; }
+    // 自分で写真を選んだ人のアイコンの控えも、消さずに残す
+    if (!isIcon) return;
     if (old && old.src === url) {
       if (old.id && old.name !== name) {
         DriveApp.getFileById(old.id).setName(iconName(name, old.ext));
@@ -720,7 +721,7 @@ function keepIcon(userId, name, url) {
     const blob = res.getBlob(), type = String(blob.getContentType() || '');
     if (type.indexOf('image/') !== 0) return;
     const ext = type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg';
-    const file = photoFolder().createFile(blob.setName(iconName(name, ext)));
+    const file = photoFolder(DIR.line).createFile(blob.setName(iconName(name, ext)));
     drop();
     props.setProperty(key, JSON.stringify({ src: url, id: file.getId(), name, ext }));
   } catch (e) { console.error('icon', e); }
@@ -736,12 +737,12 @@ function keepAllIcons() {
       .forEach((r) => keepIcon(String(r.userId), String(r['氏名']), r['写真URL']));
   } finally { lock.releaseLock(); }
 }
-function saveImage(dataUrl, name) {
+function saveImage(dataUrl, name, kind) {
   const m = String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
   if (!m) throw new Error('写真の形式が正しくありません');
   const bytes = Utilities.base64Decode(m[2]);
   if (bytes.length > 1500000) throw new Error('写真が大きすぎます');
-  const file = photoFolder().createFile(Utilities.newBlob(bytes, m[1], name + '.jpg'));
+  const file = photoFolder(kind).createFile(Utilities.newBlob(bytes, m[1], name + '.jpg'));
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return OWN_PHOTO + file.getId();
 }
@@ -750,7 +751,43 @@ function trashOwn(url) {
   if (url.indexOf(OWN_PHOTO) !== 0) return;
   try { DriveApp.getFileById(url.slice(OWN_PHOTO.length)).setTrashed(true); } catch (e) {}
 }
-function photoFolder() {
+// 写真フォルダの中を「プロフィール」「LINEアイコン」「定例会」に分ける。種類のないもの（お知らせの画像）は親フォルダに置く。
+// 中のフォルダはIDで覚えるので、ドライブで名前を変えてもそのまま使われる。
+const DIR = { profile: 'プロフィール', line: 'LINEアイコン', event: '定例会' };
+function photoFolder(kind) {
+  const root = photoRoot();
+  if (!kind) return root;
+  const props = PropertiesService.getScriptProperties(), key = 'DIR_' + kind;
+  const id = props.getProperty(key);
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const it = root.getFoldersByName(kind);
+  const f = it.hasNext() ? it.next() : root.createFolder(kind);
+  props.setProperty(key, f.getId());
+  return f;
+}
+// 親フォルダに入っている今までの写真を、1回だけ3つに分ける。移しても写真のURLと公開設定は変わらない
+function sortPhotos() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('PHOTO_DIRS') === 'done') return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+  try {
+    if (props.getProperty('PHOTO_DIRS') === 'done') return;
+    const own = (v) => String(v || '').split('\n').map((u) => u.trim()).filter((u) => u.indexOf(OWN_PHOTO) === 0).map((u) => u.slice(OWN_PHOTO.length).split('=')[0]);
+    const kindOf = {};
+    table('イベント').rows.forEach((r) => own(r['写真URL']).forEach((id) => { kindOf[id] = DIR.event; }));
+    table('メンバー').rows.forEach((r) => own(r['写真URL']).forEach((id) => { kindOf[id] = DIR.profile; }));
+    const all = props.getProperties();
+    Object.keys(all).filter((k) => k.indexOf('ICON_') === 0).forEach((k) => { try { const o = JSON.parse(all[k]); if (o.id) kindOf[o.id] = DIR.line; } catch (e) {} });
+    [DIR.profile, DIR.line, DIR.event].forEach((k) => photoFolder(k));
+    const files = [], it = photoRoot().getFiles();
+    while (it.hasNext()) files.push(it.next());
+    // どれにも当てはまらないもの（手で入れた写真など）は動かさない
+    files.forEach((f) => { const k = kindOf[f.getId()]; if (k) f.moveTo(photoFolder(k)); });
+    props.setProperty('PHOTO_DIRS', 'done');
+  } catch (e) { console.error('photo dirs', e); } finally { lock.releaseLock(); }
+}
+function photoRoot() {
   const id = String(setting('写真フォルダID') || '');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
   const folder = DriveApp.createFolder('FNV メンバー写真');
